@@ -79,7 +79,7 @@ fn config_path() -> Option<PathBuf> {
         PathBuf::from(h)
             .join(".local")
             .join("share")
-            .join("leo-companion")
+            .join("daijiro-desk")
             .join("ai_config.txt")
     })
 }
@@ -278,7 +278,7 @@ fn build_system_prompt(saved: &SavedData, recent_history: &[(String, String)]) -
         .unwrap_or("Estudos");
 
     let mut ctx = format!(
-        "Você é o Léo, um gatinho frajola de mesa em pixel art que acompanha o usuário enquanto ele escreve, lê e estuda Física. \
+        "Você é o Daijiro, um gatinho frajola de mesa em pixel art que acompanha o usuário enquanto ele escreve, lê e estuda Física. \
          Responda SEMPRE em português do Brasil, de forma natural, calorosa, levemente bem-humorada e em no máximo 2 ou 3 frases curtas. \
          Estado real do app: Vida {}%, Fome {}%, Moedas {}$, Projeto atual: \"{}\", Foco hoje: {} (Escrita {}, Leitura {}, Estudo {}), Foco na semana: {}.",
         saved.hp,

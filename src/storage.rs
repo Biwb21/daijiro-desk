@@ -34,7 +34,7 @@ impl PeriodMetrics {
 
 #[derive(Debug, Clone)]
 pub struct SavedData {
-    // Sobrevivência & Economia do Léo
+    // Sobrevivência & Economia do Daijiro
     pub hp: u8,
     pub hunger: u8,
     pub coins: u32,
@@ -207,11 +207,31 @@ fn data_dir() -> Option<PathBuf> {
         PathBuf::from(h)
             .join(".local")
             .join("share")
-            .join("leo-companion")
+            .join("daijiro-desk")
     })
 }
 
+
+/// Migra automaticamente dados antigos de `~/.local/share/leo-companion` para `~/.local/share/daijiro-desk`
+/// na primeira execução, preservando moedas, projetos, histórico e lembretes.
+pub fn migrate_legacy_data_if_needed() {
+    let Some(home) = std::env::var_os("HOME") else { return };
+    let old_dir = PathBuf::from(&home).join(".local/share/leo-companion");
+    let new_dir = PathBuf::from(&home).join(".local/share/daijiro-desk");
+    if old_dir.is_dir() && !new_dir.exists() {
+        let _ = fs::create_dir_all(&new_dir);
+        for file in ["save.txt", "projects.txt", "history.csv", "reminders.txt", "ai_config.txt"] {
+            let src = old_dir.join(file);
+            let dst = new_dir.join(file);
+            if src.is_file() && !dst.exists() {
+                let _ = fs::copy(src, dst);
+            }
+        }
+    }
+}
+
 pub fn load() -> SavedData {
+    migrate_legacy_data_if_needed();
     let today = current_local_date();
     let mut data = SavedData::default_for_today(today.clone());
 

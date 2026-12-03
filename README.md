@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="assets/icon.png" width="128" alt="Central do Léo" />
+  <img src="assets/icon.png" width="128" alt="Daijiro Desk" />
 </p>
 
-<h1 align="center">Central do Léo</h1>
+<h1 align="center">Daijiro Desk</h1>
 
 <p align="center">
-  Companheiro desktop de foco em <strong>Rust</strong> (<code>iced</code> 0.14) estrelado pelo <strong>Léo</strong>, um gatinho frajola em pixel art 32×32 com paleta monocromática suave.
+  Companheiro desktop de foco em <strong>Rust</strong> (<code>iced</code> 0.14) estrelado pelo <strong>Daijiro</strong>, um gatinho frajola em pixel art 32×32 com paleta monocromática suave.
 </p>
 
 ## Compatibilidade Universal
@@ -13,10 +13,10 @@
 - **Detector multi-ambiente (`src/detector.rs`):** detecta automaticamente **KDE Plasma** (`kdotool`), **Hyprland** (`hyprctl`), **Sway** (`swaymsg`), **X11** (`xdotool` — XFCE, Cinnamon, MATE, Mint, i3) e funciona em modo **Pomodoro / Manual** no GNOME Wayland ou sem ferramenta instalada.
 
 ## Funcionalidades
-- **Central do Léo + Pop-up sob demanda:** abre na Central e ativa o pop-up flutuante pelo botão `Ativar Pop-up`.
+- **Daijiro Desk + Pop-up sob demanda:** abre na janela principal e ativa o pop-up flutuante pelo botão `Ativar Pop-up`.
 - **Pomodoro por Projeto:** organize projetos em **Escrita**, **Leitura** e **Estudo** com pausa real (`Pausar` / `Retomar` / `↺`) e presets (`25/5`, `50/10`, `15/3`).
-- **Métricas (Dia, Semana, Mês e Ano):** resumo diário e semanal por padrão (expansível para mês e ano) salvo em `~/.local/share/leo-companion/history.csv`.
-- **Sobrevivência, Moedas & Lojinha:** ganhe moedas concluindo blocos de Pomodoro e metas diárias (1h, 2h, 4h) para comprar comida e cuidar da Vida e Fome do Léo.
+- **Métricas (Dia, Semana, Mês e Ano):** resumo diário e semanal por padrão (expansível para mês e ano) salvo em `~/.local/share/daijiro-desk/history.csv`.
+- **Sobrevivência, Moedas & Lojinha:** ganhe moedas concluindo blocos de Pomodoro e metas diárias (1h, 2h, 4h) para comprar comida e cuidar da Vida e Fome do Daijiro.
 - **Lembretes de Hábitos:** alertas por horário (`HH:MM`) com notificação no desktop e escala de raiva animada.
 - **Mini-Chat Híbrido & Backup:** cérebro local em Rust + suporte opcional a **Ollama Local** e **Gemini API**, além de backup diário automático e exportar/restaurar `.tar.gz`.
 

@@ -4,7 +4,7 @@ use std::process::{Command, Stdio};
 use std::thread;
 
 const SAMPLE_RATE: u32 = 22_050;
-const SFX_DIR: &str = "/tmp/leo-companion-sfx";
+const SFX_DIR: &str = "/tmp/daijiro-desk-sfx";
 
 #[derive(Debug, Clone, Copy)]
 pub enum Sfx {
@@ -93,7 +93,7 @@ pub fn init_sfx() {
         &[(987.7, 45, 0.13), (659.25, 50, 0.12), (440.0, 70, 0.11)],
         Wave::Triangle,
     );
-    // Léo bravinho cobrando lembrete: grunhidinho 8-bit impaciente!
+    // Daijiro bravinho cobrando lembrete: grunhidinho 8-bit impaciente!
     write_notes(
         Sfx::Angry,
         &[

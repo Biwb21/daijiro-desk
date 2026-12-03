@@ -1,4 +1,4 @@
-// Sprites 32x32 em pixel art do gatinho frajola Léo (desenhadas direto no Canvas, sem flicker).
+// Sprites 32x32 em pixel art do gatinho frajola Daijiro (desenhadas direto no Canvas, sem flicker).
 use iced::Color;
 
 pub const STAGE_BG: Color = Color::from_rgb(212.0 / 255.0, 209.0 / 255.0, 200.0 / 255.0);
@@ -2861,7 +2861,7 @@ pub const GHOST: &[[&str; 32]] = &[
     ],
 ];
 
-/// Gera os bytes RGBA (64x64) do ícone do Léo diretamente da sprite 32x32 para usar como ícone nativo da janela.
+/// Gera os bytes RGBA (64x64) do ícone do Daijiro diretamente da sprite 32x32 para usar como ícone nativo da janela.
 pub fn app_icon_rgba() -> Vec<u8> {
     let mut out = vec![0u8; 64 * 64 * 4];
     let grid = IDLE[0];

@@ -73,7 +73,7 @@ pub fn send_desktop_notification(title: &str, body: &str) {
     let body = body.to_string();
     thread::spawn(move || {
         let _ = Command::new("notify-send")
-            .args(["-a", "Léo Companion", &title, &body])
+            .args(["-a", "Daijiro Desk", &title, &body])
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .status();
@@ -85,7 +85,7 @@ fn reminders_path() -> Option<PathBuf> {
         PathBuf::from(h)
             .join(".local")
             .join("share")
-            .join("leo-companion")
+            .join("daijiro-desk")
             .join("reminders.txt")
     })
 }

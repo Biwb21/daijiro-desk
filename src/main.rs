@@ -25,7 +25,7 @@ use std::sync::atomic::{AtomicU8, Ordering};
 use std::time::Duration;
 use storage::{Project, SavedData, format_duration};
 
-const LOCK_PATH: &str = "/tmp/leo-desktop-companion.lock";
+const LOCK_PATH: &str = "/tmp/daijiro-desk.lock";
 const POPUP_W: f32 = 276.0;
 const POPUP_H: f32 = 360.0;
 const HIDDEN_W: f32 = 76.0;
@@ -119,7 +119,7 @@ impl FoodItem {
 }
 
 
-fn leo_window_icon() -> Option<window::Icon> {
+fn daijiro_window_icon() -> Option<window::Icon> {
     window::icon::from_rgba(sprites::app_icon_rgba(), 64, 64).ok()
 }
 
@@ -128,8 +128,8 @@ fn acquire_single_instance_lock() -> bool {
         if let Ok(pid) = contents.trim().parse::<u32>() {
             let cmdline_path = format!("/proc/{pid}/cmdline");
             if let Ok(cmd) = fs::read_to_string(&cmdline_path) {
-                if cmd.contains("desktop-companion") {
-                    eprintln!("Central do Léo já está aberta (PID {pid}).");
+                if cmd.contains("daijiro-desk") {
+                    eprintln!("Daijiro Desk já está aberta (PID {pid}).");
                     return false;
                 }
             }
@@ -352,15 +352,15 @@ impl LeoCompanion {
         let (watcher, detector_label) = spawn_window_watcher();
         let (hub_id, open_hub) = window::open(window::Settings {
             size: Size::new(660.0, 560.0),
-            icon: leo_window_icon(),
+            icon: daijiro_window_icon(),
             ..window::Settings::default()
         });
         let greeting = if saved.is_dead() {
-            "Léo morreu de fome... Clique em Reviver na Central!"
+            "Daijiro morreu de fome... Clique em Reviver na Central!"
         } else if saved.hunger <= 25 {
             "Miau... tô com fome! Conclua metas pra comprar comida!"
         } else {
-            "Miau! Bem-vindo à Central do Léo ♥"
+            "Miau! Bem-vindo à Daijiro Desk ♥"
         };
 
         let app = Self {
@@ -379,7 +379,7 @@ impl LeoCompanion {
             ai_config: brain::load_ai_config(),
             chat_input: String::new(),
             chat_history: vec![(
-                String::from("Léo"),
+                String::from("Daijiro"),
                 String::from("Miau! Pode conversar comigo aqui ou perguntar 'como fui hoje?' ♥"),
             )],
             chat_pending: Arc::new(Mutex::new(None)),
@@ -423,9 +423,9 @@ impl LeoCompanion {
 
     fn title(&self, id: iced::window::Id) -> String {
         if self.hub_window_id == Some(id) {
-            String::from("Central do Léo")
+            String::from("Daijiro Desk")
         } else {
-            String::from("Léo Companion")
+            String::from("Daijiro Desk")
         }
     }
 
@@ -463,7 +463,7 @@ impl LeoCompanion {
         }
         let (id, task) = window::open(window::Settings {
             size: Size::new(660.0, 560.0),
-            icon: leo_window_icon(),
+            icon: daijiro_window_icon(),
             ..window::Settings::default()
         });
         self.hub_window_id = Some(id);
@@ -485,7 +485,7 @@ impl LeoCompanion {
             transparent: true,
             resizable: false,
             level: window::Level::AlwaysOnTop,
-            icon: leo_window_icon(),
+            icon: daijiro_window_icon(),
             ..window::Settings::default()
         });
         self.popup_window_id = Some(id);
@@ -508,7 +508,7 @@ impl LeoCompanion {
                 self.pet_ticks_left = 22;
                 self.say(msg, 10);
                 sound::play(Sfx::Celebrate, self.muted);
-                send_desktop_notification("Central do Léo • Meta batida!", msg);
+                send_desktop_notification("Daijiro Desk • Meta batida!", msg);
             }
         }
     }
@@ -538,11 +538,11 @@ impl LeoCompanion {
                 self.saved.hp = self.saved.hp.saturating_sub(2);
                 storage::save(&self.saved);
                 if self.saved.hp == 0 {
-                    self.say("Léo morreu de fome... Reviva ele na Central!", 999);
+                    self.say("Daijiro morreu de fome... Reviva ele na Central!", 999);
                     sound::play(Sfx::Angry, self.muted);
                     send_desktop_notification(
-                        "Léo morreu de fome...",
-                        "Conclua metas de foco para ganhar moedas e alimentar o Léo!",
+                        "Daijiro morreu de fome...",
+                        "Conclua metas de foco para ganhar moedas e alimentar o Daijiro!",
                     );
                 } else if self.saved.hp <= 30 && self.speech_bubble.is_none() {
                     self.say(format!("Socorro! Tô com fome! Vida: {}%", self.saved.hp), 8);
@@ -556,7 +556,7 @@ impl LeoCompanion {
 
     fn fire_alert(&mut self, title: String, time_label: String) -> Task<Message> {
         send_desktop_notification(
-            &format!("Léo • Lembrete ({time_label})"),
+            &format!("Daijiro • Lembrete ({time_label})"),
             &format!("Hora de: {title}!"),
         );
         let alert = ActiveAlert {
@@ -602,7 +602,7 @@ impl LeoCompanion {
                 sound::play(Sfx::Angry, self.muted);
                 if new_level == 2 {
                     send_desktop_notification(
-                        "Léo está ficando bravo! 💢",
+                        "Daijiro está ficando bravo! 💢",
                         &format!("Você ainda não marcou como feito: {title_copy}!"),
                     );
                 }
@@ -778,7 +778,7 @@ impl LeoCompanion {
 
     fn feed_item(&mut self, item: FoodItem) {
         if self.saved.is_dead() {
-            self.say("Reviva o Léo na aba principal antes de alimentar!", 6);
+            self.say("Reviva o Daijiro na aba principal antes de alimentar!", 6);
             return;
         }
         let stock = match item {
@@ -1104,7 +1104,7 @@ impl LeoCompanion {
                         self.chat_error = reply.error_note;
                         self.say(reply.text.clone(), 9);
                         self.chat_history.push((
-                            format!("Léo [{}]", reply.source_tag),
+                            format!("Daijiro [{}]", reply.source_tag),
                             reply.text,
                         ));
                         if self.chat_history.len() > 6 {
@@ -1463,7 +1463,7 @@ impl LeoCompanion {
 
             Message::PetLeo => {
                 if self.saved.is_dead() {
-                    self.say("Léo morreu de fome... Clique em Reviver na Central!", 6);
+                    self.say("Daijiro morreu de fome... Clique em Reviver na Central!", 6);
                     return Task::none();
                 }
                 if let Some(alert) = &self.active_alert {
@@ -1598,7 +1598,7 @@ impl LeoCompanion {
 
         let popup_on = self.popup_wanted || self.popup_window_id.is_some();
         let top_bar = row![
-            text("Central do Léo").size(16).color(ink_light),
+            text("Daijiro Desk").size(16).color(ink_light),
             Space::new().width(Length::Fill),
             container(
                 text(format!("{} $", self.saved.coins))
@@ -1643,7 +1643,7 @@ impl LeoCompanion {
         };
 
         let nav = row![
-            nav_btn("Léo", HubTab::Home),
+            nav_btn("Daijiro", HubTab::Home),
             nav_btn("Pomodoro", HubTab::Pomodoro),
             nav_btn("Métricas", HubTab::Metrics),
             nav_btn("Lojinha", HubTab::Shop),
@@ -1677,11 +1677,11 @@ impl LeoCompanion {
 
                 let right_col: Element<'_, Message> = if self.saved.is_dead() {
                     column![
-                        text("Léo morreu de fome...").size(15).color(ink_light),
+                        text("Daijiro morreu de fome...").size(15).color(ink_light),
                         text("Como punição, as moedas guardadas são zeradas ao reviver. Conclua Pomodoros e metas diárias para comprar comida!")
                             .size(11)
                             .color(ink_muted),
-                        button(text("Reviver Léo (zerar moedas)").size(12))
+                        button(text("Reviver Daijiro (zerar moedas)").size(12))
                             .padding([7, 12])
                             .style(mono_accent_button_style)
                             .on_press(Message::ReviveLeo),
@@ -1740,7 +1740,7 @@ impl LeoCompanion {
 
                 let mut chat_col = column![
                     row![
-                        text(format!("Conversar com o Léo  ({})", self.ai_config.backend.name()))
+                        text(format!("Conversar com o Daijiro  ({})", self.ai_config.backend.name()))
                             .size(11)
                             .color(ink_muted),
                         Space::new().width(Length::Fill),
@@ -1764,12 +1764,12 @@ impl LeoCompanion {
                 .spacing(5);
 
                 for (who, msg) in self.chat_history.iter().rev().take(3).rev() {
-                    let color = if who == "Léo" { ink_light } else { ink_muted };
+                    let color = if who == "Daijiro" { ink_light } else { ink_muted };
                     chat_col = chat_col.push(text(format!("{who}: {msg}")).size(11).color(color));
                 }
 
                 if self.chat_waiting {
-                    chat_col = chat_col.push(text("Léo está pensando...").size(11).color(ink_muted));
+                    chat_col = chat_col.push(text("Daijiro está pensando...").size(11).color(ink_muted));
                 } else if let Some(err) = &self.chat_error {
                     chat_col = chat_col.push(
                         text(format!("Aviso API: {err}")).size(10).color(ink_muted),
@@ -1778,7 +1778,7 @@ impl LeoCompanion {
 
                 chat_col = chat_col.push(
                     row![
-                        text_input("Fale algo pro Léo...", &self.chat_input)
+                        text_input("Fale algo pro Daijiro...", &self.chat_input)
                             .on_input(Message::ChatInputChanged)
                             .on_submit(Message::SendChat)
                             .size(11)
@@ -2168,7 +2168,7 @@ impl LeoCompanion {
                 };
 
                 column![
-                    text("Lojinha de Comidas do Léo").size(12).color(ink_muted),
+                    text("Lojinha de Comidas do Daijiro").size(12).color(ink_muted),
                     shop_item(FoodItem::Snack, self.saved.inv_snack),
                     shop_item(FoodItem::Fish, self.saved.inv_fish),
                     shop_item(FoodItem::Salmon, self.saved.inv_salmon),
@@ -2260,7 +2260,7 @@ impl LeoCompanion {
                     ))
                     .size(12)
                     .color(ink_muted),
-                    text("Seus dados ficam em ~/.local/share/leo-companion/ e backups manuais vão para ~/Documentos/leo-backups/.")
+                    text("Seus dados ficam em ~/.local/share/daijiro-desk/ e backups manuais vão para ~/Documentos/daijiro-backups/.")
                         .size(10)
                         .color(ink_muted),
                     row![
@@ -2288,7 +2288,7 @@ impl LeoCompanion {
 
                 let mut ai_col = column![
                     row![
-                        text("Cérebro do Léo (IA Híbrida)").size(12).color(ink_muted),
+                        text("Cérebro do Daijiro (IA Híbrida)").size(12).color(ink_muted),
                         Space::new().width(Length::Fill),
                         button(text(format!("Modo: {}", self.ai_config.backend.name())).size(11))
                             .padding([4, 10])
@@ -2448,12 +2448,12 @@ impl LeoCompanion {
         }
 
         let status_text = if self.saved.is_dead() {
-            "Léo morreu de fome..."
+            "Daijiro morreu de fome..."
         } else if let Some(alert) = &self.active_alert {
             match alert.anger_level() {
                 0 => "Lembrete pendente!",
-                1 => "Léo está impaciente...",
-                _ => "Léo ficou BRAVO! 💢",
+                1 => "Daijiro está impaciente...",
+                _ => "Daijiro ficou BRAVO! 💢",
             }
         } else if self.app_paused {
             "App pausado"
@@ -2467,7 +2467,7 @@ impl LeoCompanion {
             match self.mood {
                 LeoMood::Idle => "De boa na mesinha",
                 LeoMood::Focusing(c) => c.active_label(),
-                LeoMood::LeoProcrastinating(_) => "Léo procrastinando...",
+                LeoMood::LeoProcrastinating(_) => "Daijiro procrastinando...",
                 LeoMood::UserProcrastinating(_) => "Ei, volta pro foco!",
             }
         };

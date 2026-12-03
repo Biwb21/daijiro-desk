@@ -7,7 +7,7 @@ fn data_dir() -> Option<PathBuf> {
         PathBuf::from(h)
             .join(".local")
             .join("share")
-            .join("leo-companion")
+            .join("daijiro-desk")
     })
 }
 
@@ -19,9 +19,9 @@ fn export_backup_dir() -> Option<PathBuf> {
     let home = PathBuf::from(std::env::var_os("HOME")?);
     let docs_pt = home.join("Documentos");
     if docs_pt.is_dir() {
-        Some(docs_pt.join("leo-backups"))
+        Some(docs_pt.join("daijiro-backups"))
     } else {
-        Some(home.join("Documents").join("leo-backups"))
+        Some(home.join("Documents").join("daijiro-backups"))
     }
 }
 
@@ -76,7 +76,7 @@ pub fn run_daily_auto_backup() {
         return;
     };
     let today = now_stamp("%Y-%m-%d");
-    let dest = bdir.join(format!("leo-auto-{today}.tar.gz"));
+    let dest = bdir.join(format!("daijiro-auto-{today}.tar.gz"));
     if !dest.exists() {
         let _ = create_tar_gz(&dest);
     }
@@ -89,7 +89,7 @@ pub fn run_daily_auto_backup() {
             .filter(|p| {
                 p.file_name()
                     .and_then(|n| n.to_str())
-                    .is_some_and(|n| n.starts_with("leo-auto-") && n.ends_with(".tar.gz"))
+                    .is_some_and(|n| n.starts_with("daijiro-auto-") && n.ends_with(".tar.gz"))
             })
             .collect();
         files.sort();
@@ -102,11 +102,11 @@ pub fn run_daily_auto_backup() {
     }
 }
 
-/// Exporta um backup manual datado para ~/Documentos/leo-backups/
+/// Exporta um backup manual datado para ~/Documentos/daijiro-backups/
 pub fn export_manual_backup() -> Result<String, String> {
     let dir = export_backup_dir().ok_or_else(|| String::from("Pasta HOME não encontrada."))?;
     let stamp = now_stamp("%Y-%m-%d_%H%M%S");
-    let dest = dir.join(format!("leo-backup-{stamp}.tar.gz"));
+    let dest = dir.join(format!("daijiro-backup-{stamp}.tar.gz"));
     create_tar_gz(&dest)?;
     Ok(dest.display().to_string())
 }

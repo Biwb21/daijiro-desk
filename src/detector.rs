@@ -181,7 +181,7 @@ pub fn spawn_window_watcher() -> (Arc<AtomicU8>, &'static str) {
         thread::spawn(move || {
             let debug = std::env::var_os("COMPANION_DEBUG").is_some();
             if debug {
-                eprintln!("[leo] detector ativo: {}", backend.label());
+                eprintln!("[daijiro] detector ativo: {}", backend.label());
             }
             let mut last_logged = String::new();
             loop {
@@ -234,7 +234,7 @@ fn query_active_window(backend: &Backend) -> (String, String) {
 
 fn classify_window(class: &str, title: &str, debug: bool, last_logged: &mut String) -> WindowKind {
     if debug {
-        let line = format!("[leo] class={class:?} | title={title:?}");
+        let line = format!("[daijiro] class={class:?} | title={title:?}");
         if line != *last_logged {
             eprintln!("{line}");
             *last_logged = line;
@@ -242,9 +242,9 @@ fn classify_window(class: &str, title: &str, debug: bool, last_logged: &mut Stri
     }
 
     if class.is_empty()
-        || class.contains("desktop-companion")
-        || title.contains("central do léo")
-        || title.contains("léo companion")
+        || class.contains("daijiro-desk")
+        || title.contains("daijiro desk")
+        || title.contains("daijiro desk")
         || class.contains("spectacle")
         || class.contains("krunner")
         || class.contains("plasmashell")
