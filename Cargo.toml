@@ -1,0 +1,12 @@
+[package]
+name = "desktop-companion"
+version = "3.0.0"
+edition = "2024"
+
+[dependencies]
+iced = { version = "0.14", features = ["canvas", "tokio"] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
