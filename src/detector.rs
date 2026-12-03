@@ -243,7 +243,7 @@ fn classify_window(class: &str, title: &str, debug: bool, last_logged: &mut Stri
 
     if class.is_empty()
         || class.contains("daijiro-desk")
-        || title.contains("daijiro desk")
+        || title.contains("daijiro desk") || title.contains("daijiro pop-up")
         || title.contains("daijiro desk")
         || class.contains("spectacle")
         || class.contains("krunner")
@@ -357,4 +357,43 @@ fn extract_json_field(json: &str, key: &str) -> Option<String> {
         }
     }
     None
+}
+
+/// No Wayland (xdg-shell), janelas normais não podem forçar AlwaysOnTop sozinhas.
+/// Esta função aplica "Manter Acima" (ABOVE) e "Ignorar Barra de Tarefas" (SKIP_TASKBAR)
+/// automaticamente no KDE Plasma (via kdotool) e no Hyprland (via hyprctl).
+pub fn pin_popup_on_top(window_title: &str) {
+    let title = window_title.to_string();
+    let backend = detect_backend();
+    thread::spawn(move || {
+        for delay_ms in [250u64, 700] {
+            thread::sleep(Duration::from_millis(delay_ms));
+            match &backend {
+                Backend::KdeKdotool(bin) => {
+                    let ids = run_cmd(bin, &["search", "--name", &title]);
+                    let mut pinned = false;
+                    for id in ids.lines().map(str::trim).filter(|s| !s.is_empty()) {
+                        let _ = Command::new(bin)
+                            .args(["windowstate", "--add", "ABOVE", id])
+                            .status();
+                        let _ = Command::new(bin)
+                            .args(["windowstate", "--add", "SKIP_TASKBAR", id])
+                            .status();
+                        pinned = true;
+                    }
+                    if pinned {
+                        return;
+                    }
+                }
+                Backend::Hyprland(bin) => {
+                    let selector = format!("title:^{title}$");
+                    let _ = Command::new(bin)
+                        .args(["dispatch", "pin", &selector])
+                        .status();
+                    return;
+                }
+                _ => return,
+            }
+        }
+    });
 }

@@ -425,7 +425,7 @@ impl LeoCompanion {
         if self.hub_window_id == Some(id) {
             String::from("Daijiro Desk")
         } else {
-            String::from("Daijiro Desk")
+            String::from("Daijiro Pop-up")
         }
     }
 
@@ -489,6 +489,7 @@ impl LeoCompanion {
             ..window::Settings::default()
         });
         self.popup_window_id = Some(id);
+        detector::pin_popup_on_top("Daijiro Pop-up");
         task.discard()
     }
 
