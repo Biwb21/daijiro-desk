@@ -28,8 +28,8 @@ use storage::{Project, SavedData, format_duration};
 const LOCK_PATH: &str = "/tmp/daijiro-desk.lock";
 const POPUP_W: f32 = 276.0;
 const POPUP_H: f32 = 360.0;
-const HIDDEN_W: f32 = 76.0;
-const HIDDEN_H: f32 = 68.0;
+const HIDDEN_W: f32 = 104.0;
+const HIDDEN_H: f32 = 92.0;
 
 const HUNGER_TICK_SECS: u64 = 240;
 const STARVE_HP_TICK_SECS: u64 = 90;
@@ -483,7 +483,7 @@ impl LeoCompanion {
             size: self.popup_size(),
             decorations: false,
             transparent: true,
-            resizable: false,
+            resizable: true,
             level: window::Level::AlwaysOnTop,
             icon: daijiro_window_icon(),
             ..window::Settings::default()
@@ -2421,8 +2421,8 @@ impl LeoCompanion {
                 canvas::Canvas::new(SpriteCanvas {
                     grid: self.current_grid(true),
                 })
-                .width(52)
-                .height(48),
+                .width(84)
+                .height(72),
             )
             .padding(2)
             .style(move |_theme| container::Style {
