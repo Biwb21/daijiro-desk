@@ -1,6 +1,12 @@
-# Central do Léo — v3.0 Universal (Rust + Iced)
+<p align="center">
+  <img src="assets/icon.png" width="128" alt="Central do Léo" />
+</p>
 
-Companheiro desktop de foco em **Rust** (`iced` 0.14 puro) estrelado pelo **Léo**, um gatinho frajola em pixel art 32×32 com paleta monocromática suave.
+<h1 align="center">Central do Léo</h1>
+
+<p align="center">
+  Companheiro desktop de foco em <strong>Rust</strong> (<code>iced</code> 0.14) estrelado pelo <strong>Léo</strong>, um gatinho frajola em pixel art 32×32 com paleta monocromática suave.
+</p>
 
 ## Compatibilidade Universal
 - **Qualquer interface gráfica Linux:** construído em `iced` puro, com pop-up sem bordas, transparente, sempre acima (`AlwaysOnTop`) e **arrastável livremente (`✥`)** para qualquer ponto da tela.
@@ -29,11 +35,6 @@ cargo build --release
 ./install-linux.sh
 ```
 
-## Releases automáticas (GitHub Actions)
+## Licença
 
-Basta criar e enviar uma tag `v*` que o GitHub compila e publica `.tar.gz` e `.deb` automaticamente:
-
-```bash
-git tag v3.0.0
-git push origin v3.0.0
-```
+Distribuído sob a licença **GNU General Public License v3.0 (GPL-3.0-or-later)**. Veja o arquivo [`LICENSE`](LICENSE) para mais detalhes.

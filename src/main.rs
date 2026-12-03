@@ -118,6 +118,11 @@ impl FoodItem {
     }
 }
 
+
+fn leo_window_icon() -> Option<window::Icon> {
+    window::icon::from_rgba(sprites::app_icon_rgba(), 64, 64).ok()
+}
+
 fn acquire_single_instance_lock() -> bool {
     if let Ok(contents) = fs::read_to_string(LOCK_PATH) {
         if let Ok(pid) = contents.trim().parse::<u32>() {
@@ -347,6 +352,7 @@ impl LeoCompanion {
         let (watcher, detector_label) = spawn_window_watcher();
         let (hub_id, open_hub) = window::open(window::Settings {
             size: Size::new(660.0, 560.0),
+            icon: leo_window_icon(),
             ..window::Settings::default()
         });
         let greeting = if saved.is_dead() {
@@ -457,6 +463,7 @@ impl LeoCompanion {
         }
         let (id, task) = window::open(window::Settings {
             size: Size::new(660.0, 560.0),
+            icon: leo_window_icon(),
             ..window::Settings::default()
         });
         self.hub_window_id = Some(id);
@@ -478,6 +485,7 @@ impl LeoCompanion {
             transparent: true,
             resizable: false,
             level: window::Level::AlwaysOnTop,
+            icon: leo_window_icon(),
             ..window::Settings::default()
         });
         self.popup_window_id = Some(id);

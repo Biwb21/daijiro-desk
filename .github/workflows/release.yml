@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   build-linux:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -40,9 +40,9 @@ jobs:
         run: cargo build --release
 
       - name: Package .tar.gz and .deb
-        id: pkg
         run: |
-          TAG="${GITHUB_REF_NAME:-v3.0.0}"
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME:-v3.0.1}"
           VER="${TAG#v}"
           mkdir -p dist
 
@@ -52,7 +52,7 @@ jobs:
           cp target/release/desktop-companion "$STAGE_TAR/"
           cp assets/icon.png "$STAGE_TAR/"
           cp install-linux.sh "$STAGE_TAR/"
-          cp README.md "$STAGE_TAR/"
+          cp README.md LICENSE "$STAGE_TAR/"
           tar -czf "dist/${STAGE_TAR}.tar.gz" "$STAGE_TAR"
 
           # 2) Debian/Ubuntu/Mint .deb package
@@ -65,27 +65,27 @@ jobs:
           install -m 755 target/release/desktop-companion "$DEB_ROOT/usr/bin/central-do-leo"
           install -m 644 assets/icon.png "$DEB_ROOT/usr/share/icons/hicolor/256x256/apps/central-do-leo.png"
 
-          cat <<'DESKTOP' > "$DEB_ROOT/usr/share/applications/central-do-leo.desktop"
-          [Desktop Entry]
-          Type=Application
-          Name=Central do Léo
-          Comment=Companheiro de foco em Rust (Escrita, Leitura e Estudo)
-          Exec=/usr/bin/central-do-leo
-          Icon=central-do-leo
-          Terminal=false
-          Categories=Utility;Education;
-          StartupWMClass=desktop-companion
-          DESKTOP
+          printf '%s\n' \
+            '[Desktop Entry]' \
+            'Type=Application' \
+            'Name=Central do Léo' \
+            'Comment=Companheiro de foco em Rust (Escrita, Leitura e Estudo)' \
+            'Exec=/usr/bin/central-do-leo' \
+            'Icon=central-do-leo' \
+            'Terminal=false' \
+            'Categories=Utility;Education;' \
+            'StartupWMClass=desktop-companion' \
+            > "$DEB_ROOT/usr/share/applications/central-do-leo.desktop"
 
-          cat <<CONTROL > "$DEB_ROOT/DEBIAN/control"
-          Package: central-do-leo
-          Version: ${VER}
-          Section: utils
-          Priority: optional
-          Architecture: amd64
-          Maintainer: Biwb21
-          Description: Central do Leo - Companheiro de foco em Rust (Escrita, Leitura e Estudo)
-          CONTROL
+          printf '%s\n' \
+            'Package: central-do-leo' \
+            "Version: ${VER}" \
+            'Section: utils' \
+            'Priority: optional' \
+            'Architecture: amd64' \
+            'Maintainer: Biwb21' \
+            'Description: Central do Leo - Companheiro de foco em Rust (Escrita, Leitura e Estudo)' \
+            > "$DEB_ROOT/DEBIAN/control"
 
           dpkg-deb --build "$DEB_ROOT" "dist/central-do-leo_${VER}_amd64.deb"
           ls -lh dist/

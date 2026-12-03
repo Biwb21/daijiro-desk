@@ -2860,3 +2860,34 @@ pub const GHOST: &[[&str; 32]] = &[
         "....KDK..................KDK....",
     ],
 ];
+
+/// Gera os bytes RGBA (64x64) do ícone do Léo diretamente da sprite 32x32 para usar como ícone nativo da janela.
+pub fn app_icon_rgba() -> Vec<u8> {
+    let mut out = vec![0u8; 64 * 64 * 4];
+    let grid = IDLE[0];
+    for y in 0..64usize {
+        for x in 0..64usize {
+            let sx = x / 2;
+            let sy = y / 2;
+            let ch = grid[sy].as_bytes()[sx];
+            let rgba: [u8; 4] = match ch {
+                b'K' => [30, 32, 38, 255],
+                b'D' => [68, 70, 78, 255],
+                b'M' => [130, 130, 126, 255],
+                b'L' => [190, 188, 180, 255],
+                b'W' => [244, 242, 236, 255],
+                _ => [212, 209, 200, 255], // fundo papel fosco suave
+            };
+            // Borda arredondada simples nos 4 cantos do ícone 64x64
+            let dx = if x < 8 { 8 - x } else if x >= 56 { x - 55 } else { 0 };
+            let dy = if y < 8 { 8 - y } else if y >= 56 { y - 55 } else { 0 };
+            let idx = (y * 64 + x) * 4;
+            if dx * dx + dy * dy > 64 {
+                out[idx..idx + 4].copy_from_slice(&[0, 0, 0, 0]);
+            } else {
+                out[idx..idx + 4].copy_from_slice(&rgba);
+            }
+        }
+    }
+    out
+}
