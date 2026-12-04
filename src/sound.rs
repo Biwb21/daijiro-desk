@@ -9,28 +9,26 @@ const SFX_DIR: &str = "/tmp/daijiro-desk-sfx";
 #[derive(Debug, Clone, Copy)]
 pub enum Sfx {
     Pet,
+    Habit,
     Wake,
-    Slump,
-    Nudge,
     Celebrate,
     Eat,
     PopIn,
     PopOut,
-    Angry,
+    Night,
 }
 
 impl Sfx {
     fn filename(self) -> &'static str {
         match self {
             Sfx::Pet => "pet.wav",
+            Sfx::Habit => "habit.wav",
             Sfx::Wake => "wake.wav",
-            Sfx::Slump => "slump.wav",
-            Sfx::Nudge => "nudge.wav",
             Sfx::Celebrate => "celebrate.wav",
             Sfx::Eat => "eat.wav",
             Sfx::PopIn => "pop_in.wav",
             Sfx::PopOut => "pop_out.wav",
-            Sfx::Angry => "angry.wav",
+            Sfx::Night => "night.wav",
         }
     }
 
@@ -42,69 +40,14 @@ impl Sfx {
 pub fn init_sfx() {
     let _ = fs::create_dir_all(SFX_DIR);
 
-    write_notes(
-        Sfx::Pet,
-        &[(1046.5, 55, 0.16), (1318.5, 55, 0.16), (1568.0, 95, 0.14)],
-        Wave::Triangle,
-    );
-    write_notes(
-        Sfx::Wake,
-        &[(784.0, 65, 0.15), (1046.5, 110, 0.16)],
-        Wave::SquareSoft,
-    );
-    write_notes(
-        Sfx::Slump,
-        &[(659.25, 90, 0.12), (523.25, 130, 0.11)],
-        Wave::Triangle,
-    );
-    write_notes(
-        Sfx::Nudge,
-        &[(880.0, 65, 0.14), (0.0, 45, 0.0), (880.0, 85, 0.14)],
-        Wave::SquareSoft,
-    );
-    write_notes(
-        Sfx::Celebrate,
-        &[
-            (1046.5, 70, 0.15),
-            (1318.5, 70, 0.15),
-            (1568.0, 75, 0.15),
-            (2093.0, 160, 0.14),
-        ],
-        Wave::Triangle,
-    );
-    write_notes(
-        Sfx::Eat,
-        &[
-            (587.3, 45, 0.15),
-            (0.0, 25, 0.0),
-            (784.0, 45, 0.15),
-            (0.0, 25, 0.0),
-            (1174.7, 90, 0.16),
-        ],
-        Wave::SquareSoft,
-    );
-    write_notes(
-        Sfx::PopIn,
-        &[(523.25, 45, 0.14), (784.0, 50, 0.15), (1318.5, 80, 0.16)],
-        Wave::Triangle,
-    );
-    write_notes(
-        Sfx::PopOut,
-        &[(987.7, 45, 0.13), (659.25, 50, 0.12), (440.0, 70, 0.11)],
-        Wave::Triangle,
-    );
-    // Daijiro bravinho cobrando lembrete: grunhidinho 8-bit impaciente!
-    write_notes(
-        Sfx::Angry,
-        &[
-            (440.0, 55, 0.17),
-            (0.0, 25, 0.0),
-            (392.0, 55, 0.17),
-            (0.0, 25, 0.0),
-            (330.0, 110, 0.18),
-        ],
-        Wave::SquareSoft,
-    );
+    write_notes(Sfx::Pet, &[(660.0, 55), (880.0, 75)], 0.16);
+    write_notes(Sfx::Habit, &[(587.0, 55), (784.0, 65), (988.0, 90)], 0.17);
+    write_notes(Sfx::Wake, &[(440.0, 50), (554.0, 55), (659.0, 80)], 0.16);
+    write_notes(Sfx::Celebrate, &[(523.0, 65), (659.0, 65), (784.0, 65), (1046.0, 140)], 0.18);
+    write_notes(Sfx::Eat, &[(420.0, 45), (560.0, 45), (480.0, 45), (680.0, 75)], 0.16);
+    write_notes(Sfx::PopIn, &[(392.0, 40), (587.0, 65)], 0.14);
+    write_notes(Sfx::PopOut, &[(523.0, 40), (349.0, 65)], 0.13);
+    write_notes(Sfx::Night, &[(523.0, 80), (440.0, 90), (349.0, 140)], 0.14);
 }
 
 pub fn play(sfx: Sfx, muted: bool) {
@@ -114,77 +57,57 @@ pub fn play(sfx: Sfx, muted: bool) {
     let path = sfx.path();
     thread::spawn(move || {
         for player in ["pw-play", "paplay", "aplay"] {
-            let status = Command::new(player)
+            if let Ok(status) = Command::new(player)
                 .arg(&path)
                 .stdout(Stdio::null())
                 .stderr(Stdio::null())
-                .status();
-            if let Ok(s) = status {
-                if s.success() {
-                    return;
-                }
+                .status()
+                && status.success()
+            {
+                return;
             }
         }
     });
 }
 
-#[derive(Clone, Copy)]
-enum Wave {
-    Triangle,
-    SquareSoft,
-}
-
-fn write_notes(sfx: Sfx, notes: &[(f32, u32, f32)], wave: Wave) {
-    let mut samples: Vec<i16> = Vec::new();
-    for &(freq, dur_ms, vol) in notes {
-        let count = (SAMPLE_RATE as u64 * dur_ms as u64 / 1000) as usize;
-        for i in 0..count {
-            if freq <= 0.0 {
-                samples.push(0);
-                continue;
-            }
+fn write_notes(sfx: Sfx, notes: &[(f32, u32)], volume: f32) {
+    let mut pcm: Vec<i16> = Vec::new();
+    for &(freq, ms) in notes {
+        let samples = (SAMPLE_RATE as u64 * ms as u64 / 1000) as usize;
+        for i in 0..samples {
             let t = i as f32 / SAMPLE_RATE as f32;
-            let phase = (t * freq).fract();
-            let progress = i as f32 / count.max(1) as f32;
-            let attack = (i as f32 / 80.0).min(1.0);
-            let release = ((1.0 - progress) * 3.5).min(1.0);
-            let env = attack * release;
-
-            let raw = match wave {
-                Wave::Triangle => 1.0 - 4.0 * (phase - 0.5).abs(),
-                Wave::SquareSoft => {
-                    let sq = if phase < 0.25 { 1.0 } else { -0.5 };
-                    let tri = 1.0 - 4.0 * (phase - 0.5).abs();
-                    sq * 0.45 + tri * 0.55
-                }
+            let env = 1.0 - (i as f32 / samples as f32) * 0.45;
+            let wave = if (t * freq * 2.0 * std::f32::consts::PI).sin() >= 0.0 {
+                1.0
+            } else {
+                -1.0
             };
-
-            let val = (raw * vol * env * i16::MAX as f32).clamp(i16::MIN as f32, i16::MAX as f32);
-            samples.push(val as i16);
+            let s = (wave * env * volume * i16::MAX as f32) as i16;
+            pcm.push(s);
         }
     }
-    let wav = encode_wav(&samples, SAMPLE_RATE);
+    let wav = encode_wav(&pcm);
     let _ = fs::write(sfx.path(), wav);
 }
 
-fn encode_wav(samples: &[i16], sample_rate: u32) -> Vec<u8> {
-    let data_len = (samples.len() * 2) as u32;
-    let mut buf = Vec::with_capacity(44 + data_len as usize);
-    buf.extend_from_slice(b"RIFF");
-    buf.extend_from_slice(&(36 + data_len).to_le_bytes());
-    buf.extend_from_slice(b"WAVE");
-    buf.extend_from_slice(b"fmt ");
-    buf.extend_from_slice(&16u32.to_le_bytes());
-    buf.extend_from_slice(&1u16.to_le_bytes());
-    buf.extend_from_slice(&1u16.to_le_bytes());
-    buf.extend_from_slice(&sample_rate.to_le_bytes());
-    buf.extend_from_slice(&(sample_rate * 2).to_le_bytes());
-    buf.extend_from_slice(&2u16.to_le_bytes());
-    buf.extend_from_slice(&16u16.to_le_bytes());
-    buf.extend_from_slice(b"data");
-    buf.extend_from_slice(&data_len.to_le_bytes());
+fn encode_wav(samples: &[i16]) -> Vec<u8> {
+    let data_bytes = (samples.len() * 2) as u32;
+    let riff_size = 36 + data_bytes;
+    let mut out = Vec::with_capacity(44 + data_bytes as usize);
+    out.extend_from_slice(b"RIFF");
+    out.extend_from_slice(&riff_size.to_le_bytes());
+    out.extend_from_slice(b"WAVEfmt ");
+    out.extend_from_slice(&16u32.to_le_bytes());
+    out.extend_from_slice(&1u16.to_le_bytes());
+    out.extend_from_slice(&1u16.to_le_bytes());
+    out.extend_from_slice(&SAMPLE_RATE.to_le_bytes());
+    out.extend_from_slice(&(SAMPLE_RATE * 2).to_le_bytes());
+    out.extend_from_slice(&2u16.to_le_bytes());
+    out.extend_from_slice(&16u16.to_le_bytes());
+    out.extend_from_slice(b"data");
+    out.extend_from_slice(&data_bytes.to_le_bytes());
     for &s in samples {
-        buf.extend_from_slice(&s.to_le_bytes());
+        out.extend_from_slice(&s.to_le_bytes());
     }
-    buf
+    out
 }

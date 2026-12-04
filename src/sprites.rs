@@ -2891,3 +2891,401 @@ pub fn app_icon_rgba() -> Vec<u8> {
     }
     out
 }
+
+pub const BREAK: &[[&str; 32]] = &[
+    [
+        "................................",
+        "................................",
+        "................................",
+        "...........K........K...........",
+        "..........KKK......KKK..........",
+        "..........KLKK....KKLK..........",
+        "..........KLKKKKKKKKLK..........",
+        "..........KKKDDDDDDKKK..........",
+        "..........KKKKKKKKKKKK..........",
+        "..........KKKKKWWKKKKK..........",
+        "..........KKWWKWWWWKKK..........",
+        "..........KKWKKWWWKKKK..........",
+        "........DKKWWWKDDKWWWKKD........",
+        "..........KWWWWKKWWWWK..........",
+        "........DKKWWWWWWWWWWKKD........",
+        "...........KKKKKKKKKK.....K.....",
+        "..........KKKKWLLWKKKK....WK....",
+        "........KKKKKKWWWWKKDK....KK....",
+        ".......KWWWWKWWWWWWKDK....KK....",
+        ".......KWWKK..KWWWWKKKK...KK....",
+        "........KK....KWWWWKKKK..KK.....",
+        "..............KWWWWKKKK.KK......",
+        "............KWWWKWWKWWWKKK......",
+        "..KKKKKKKKKKKKKKKKKKKKKKKKKKKK..",
+        "..KWWWWWWWWWWWWWWWWWWWWWWWWWWK..",
+        "..KMMMMMMMMMMMMMMMMMMMMMMMMMMK..",
+        "..KKKKKKKKKKKKKKKKKKKKKKKKKKKK..",
+        "....KDKDDDDDDDDDDDDDDDDDDKDK....",
+        "....KDK..................KDK....",
+        "....KDK..................KDK....",
+        "....KDK..................KDK....",
+        "....KDK..................KDK....",
+    ],
+    [
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "...........K........K...........",
+        "..........KKK......KKK..........",
+        "..........KLKK....KKLK..........",
+        "..........KLKKKKKKKKLK..........",
+        "..........KKKDDDDDDKKK..........",
+        "..........KKKKKKKKKKKK..........",
+        "..........KKKKKWWKKKKK..........",
+        "..........KKWWKWWWWKKK..........",
+        "........DKKWWWKDDKWWWKKD........",
+        "..........KWWWWKKWWWWK..........",
+        "........DKKWWWWWWWWWWKKD........",
+        "...........KKKKKKKKKK......K....",
+        ".......KKKKKKKWLLWKKKK....WK....",
+        "......KWWWWKKKWWWWKKDK....KK....",
+        "......KWWKK.KWWWWWWKDK....KK....",
+        ".......KK.....KWWWWKKKK..KK.....",
+        "..............KWWWWKKKK.KK......",
+        "..............KWWWWKKKKKK.......",
+        "............KWWWKWWKWWWKK.......",
+        "..KKKKKKKKKKKKKKKKKKKKKKKKKKKK..",
+        "..KWWWWWWWWWWWWWWWWWWWWWWWWWWK..",
+        "..KMMMMMMMMMMMMMMMMMMMMMMMMMMK..",
+        "..KKKKKKKKKKKKKKKKKKKKKKKKKKKK..",
+        "....KDKDDDDDDDDDDDDDDDDDDKDK....",
+        "....KDK..................KDK....",
+        "....KDK..................KDK....",
+        "....KDK..................KDK....",
+        "....KDK..................KDK....",
+    ],
+];
+pub const CURLED_NAP: &[[&str; 32]] = &[
+    [
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        ".....................MM.........",
+        "......................M.........",
+        ".....................MM.........",
+        "................................",
+        "................................",
+        "...........KKKKKKKKK............",
+        ".........KKKDDDDDDDKKK..........",
+        "........KKKLLKKKKKLLKKK.........",
+        ".......KKKKKKWWWWKKKKKKK........",
+        "......KKKKWWKWWWWKWWKKKKK.......",
+        "......KKKWWWWDDDDWWWWKKKK.......",
+        "......KKKWWWWWWWWWWWWKKKK.......",
+        "......KKKKKWWWWWWWWKKKKKK.......",
+        ".......KKKKKKKKKKKKKKKKK........",
+        "........KKKWWWWWWWWKKKK.........",
+        "..KKKKKKKKKKKKKKKKKKKKKKKKKKKK..",
+        "..KWWWWWWWWWWWWWWWWWWWWWWWWWWK..",
+        "..KMMMMMMMMMMMMMMMMMMMMMMMMMMK..",
+        "..KKKKKKKKKKKKKKKKKKKKKKKKKKKK..",
+        "....KDKDDDDDDDDDDDDDDDDDDKDK....",
+        "....KDK..................KDK....",
+        "....KDK..................KDK....",
+        "....KDK..................KDK....",
+        "....KDK..................KDK....",
+    ],
+    [
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        ".......................MM.......",
+        "........................M.......",
+        ".......................MM.......",
+        "................................",
+        "....................MM..........",
+        ".....................M..........",
+        "....................MM..........",
+        "................................",
+        "...........KKKKKKKKK............",
+        ".........KKKDDDDDDDKKK..........",
+        "........KKKLLKKKKKLLKKK.........",
+        ".......KKKKKKWWWWKKKKKKK........",
+        "......KKKKWWKWWWWKWWKKKKK.......",
+        "......KKKWWWWDDDDWWWWKKKK.......",
+        "......KKKWWWWWWWWWWWWKKKK.......",
+        "......KKKKKWWWWWWWWKKKKKK.......",
+        ".......KKKKKKKKKKKKKKKKK........",
+        "..KKKKKKKKKKKKKKKKKKKKKKKKKKKK..",
+        "..KWWWWWWWWWWWWWWWWWWWWWWWWWWK..",
+        "..KMMMMMMMMMMMMMMMMMMMMMMMMMMK..",
+        "..KKKKKKKKKKKKKKKKKKKKKKKKKKKK..",
+        "....KDKDDDDDDDDDDDDDDDDDDKDK....",
+        "....KDK..................KDK....",
+        "....KDK..................KDK....",
+        "....KDK..................KDK....",
+        "....KDK..................KDK....",
+    ],
+];
+pub const SLEEPING: &[[&str; 32]] = &[
+    [
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "......................MMM.......",
+        ".......................M........",
+        "......................MMM.......",
+        "................................",
+        "................................",
+        ".........K......K...............",
+        "........KKK....KKK..............",
+        "........KLKKKKKKLK..............",
+        "........KKKKKKKKKK..............",
+        ".......KKKWWWWWWKKKK............",
+        ".......KKWWKDDKWWKKK............",
+        ".......KKWWWWWWWWKKDDDDDDDD.....",
+        "......DDKWWWWWWWWKLLLLLLLLLD....",
+        ".....DLLDDDDDDDDDDLLLLLLLLLLD...",
+        "....DLLLLLLLLLLLLLLLLLLLLLLLLD..",
+        "....DMMMMMMMMMMMMMMMMMMMMMMMMD..",
+        "....DDDDDDDDDDDDDDDDDDDDDDDDDD..",
+        "..KKKKKKKKKKKKKKKKKKKKKKKKKKKK..",
+        "..KWWWWWWWWWWWWWWWWWWWWWWWWWWK..",
+        "..KMMMMMMMMMMMMMMMMMMMMMMMMMMK..",
+        "..KKKKKKKKKKKKKKKKKKKKKKKKKKKK..",
+        "....KDKDDDDDDDDDDDDDDDDDDKDK....",
+        "....KDK..................KDK....",
+        "....KDK..................KDK....",
+        "....KDK..................KDK....",
+        "....KDK..................KDK....",
+    ],
+    [
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        ".........................MMM....",
+        "..........................M.....",
+        ".........................MMM....",
+        "................................",
+        ".....................MM.........",
+        "......................M.........",
+        ".....................MM.........",
+        "................................",
+        ".........K......K...............",
+        "........KKK....KKK..............",
+        "........KLKKKKKKLK..............",
+        "........KKKKKKKKKK..............",
+        ".......KKKWWWWWWKKKK............",
+        ".......KKWWKDDKWWKKDDDDDDDD.....",
+        "......DDKWWWWWWWWKLLLLLLLLLD....",
+        ".....DLLDDDDDDDDDDLLLLLLLLLLD...",
+        "....DLLLLLLLLLLLLLLLLLLLLLLLLD..",
+        "....DMMMMMMMMMMMMMMMMMMMMMMMMD..",
+        "....DDDDDDDDDDDDDDDDDDDDDDDDDD..",
+        "..KKKKKKKKKKKKKKKKKKKKKKKKKKKK..",
+        "..KWWWWWWWWWWWWWWWWWWWWWWWWWWK..",
+        "..KMMMMMMMMMMMMMMMMMMMMMMMMMMK..",
+        "..KKKKKKKKKKKKKKKKKKKKKKKKKKKK..",
+        "....KDKDDDDDDDDDDDDDDDDDDKDK....",
+        "....KDK..................KDK....",
+        "....KDK..................KDK....",
+        "....KDK..................KDK....",
+        "....KDK..................KDK....",
+    ],
+];
+
+#[derive(Debug, Clone, Copy, Default)]
+pub struct SceneDecor {
+    pub books: bool,
+    pub plant: bool,
+    pub cushion: bool,
+    pub lamp: bool,
+    pub night_mode: bool,
+}
+
+// Vasinho de planta (8x10)
+const PROP_PLANT: [&str; 10] = [
+    "...DD...",
+    ".D.DK.D.",
+    "DKDKDKD.",
+    ".DKDKDK.",
+    "..KDKD..",
+    ".KKKKKK.",
+    ".KMMMMK.",
+    "..KMMK..",
+    "..KDDK..",
+    "..KKKK..",
+];
+
+// Pilha de livros (10x8)
+const PROP_BOOKS: [&str; 8] = [
+    ".KKKKKKKK.",
+    ".KWWWWWWK.",
+    ".KKKKKKKK.",
+    "KKKKKKKKK.",
+    "KLLLLLLLK.",
+    "KKKKKKKKKK",
+    "KMMMMMMMMK",
+    "KKKKKKKKKK",
+];
+
+// Almofada macia atrás/embaixo do Daijiro (26x5)
+const PROP_CUSHION: [&str; 5] = [
+    "..KKKKKKKKKKKKKKKKKKKKKK..",
+    ".KLLLLLLLLLLLLLLLLLLLLLLK.",
+    "KLWWWWWWWWWWWWWWWWWWWWWWLK",
+    "KMMMMMMMMMMMMMMMMMMMMMMMMK",
+    ".KKKKKKKKKKKKKKKKKKKKKKKK.",
+];
+
+// Luminária de mesa (11x18)
+const PROP_LAMP: [&str; 18] = [
+    "....KKKK...",
+    "...KWWWWK..",
+    "..KWWWWWWK.",
+    ".KWWWWWWWWK",
+    ".KKKKKKKKKK",
+    "........KK.",
+    ".........KK",
+    ".........KK",
+    "........KK.",
+    ".......KK..",
+    "......KK...",
+    "......KK...",
+    "......KK...",
+    "......KK...",
+    "......KK...",
+    "....KKKKKK.",
+    "...KMMMMMMK",
+    "...KKKKKKKK",
+];
+
+/// Renderiza a cena completa 64x36 (escrivaninha + objetos permanentes + Daijiro 32x32 centralizado).
+pub fn draw_scene_64x36(
+    frame: &mut iced::widget::canvas::Frame,
+    bounds: iced::Rectangle,
+    cat_grid: &[&str; 32],
+    decor: SceneDecor,
+) {
+    let cols = 64.0_f32;
+    let rows = 36.0_f32;
+    let px = (bounds.width / cols).min(bounds.height / rows);
+    let ox = (bounds.width - px * cols) * 0.5;
+    let oy = (bounds.height - px * rows) * 0.5;
+
+    let bg = if decor.night_mode {
+        if decor.lamp {
+            Color::from_rgb(176.0 / 255.0, 173.0 / 255.0, 165.0 / 255.0)
+        } else {
+            Color::from_rgb(148.0 / 255.0, 146.0 / 255.0, 140.0 / 255.0)
+        }
+    } else {
+        STAGE_BG
+    };
+
+    frame.fill_rectangle(
+        iced::Point::ORIGIN,
+        bounds.size(),
+        bg,
+    );
+
+    let mut put = |x: usize, y: usize, color: Color| {
+        if x < 64 && y < 36 {
+            frame.fill_rectangle(
+                iced::Point::new(ox + x as f32 * px, oy + y as f32 * px),
+                iced::Size::new(px + 0.35, px + 0.35),
+                color,
+            );
+        }
+    };
+
+    // Halo suave da luminária quando acesa
+    if decor.lamp {
+        let glow = if decor.night_mode {
+            Color::from_rgba(244.0 / 255.0, 240.0 / 255.0, 224.0 / 255.0, 0.35)
+        } else {
+            Color::from_rgba(248.0 / 255.0, 246.0 / 255.0, 238.0 / 255.0, 0.25)
+        };
+        for dy in 11..25usize {
+            let spread = (dy - 10) / 2;
+            let start_x = 52usize.saturating_sub(spread);
+            let end_x = (58 + spread).min(63);
+            for x in start_x..=end_x {
+                put(x, dy, glow);
+            }
+        }
+    }
+
+    // Estrelinhas discretas no modo noite
+    if decor.night_mode {
+        let star = Color::from_rgb(235.0 / 255.0, 232.0 / 255.0, 222.0 / 255.0);
+        for &(sx, sy) in &[(6, 4), (13, 7), (46, 5), (21, 3), (39, 4)] {
+            put(sx, sy, star);
+        }
+    }
+
+    // Mesa contínua 64px (alinhada exatamente com a linha 23 das sprites 32x32 -> y = 25)
+    let k_col = palette(b'K').unwrap();
+    let w_col = palette(b'W').unwrap();
+    let m_col = palette(b'M').unwrap();
+    let d_col = palette(b'D').unwrap();
+    for x in 1..63usize {
+        put(x, 25, k_col);
+        put(x, 26, w_col);
+        put(x, 27, m_col);
+        put(x, 28, k_col);
+    }
+    for x in 4..60usize {
+        put(x, 29, d_col);
+    }
+    for y in 29..35usize {
+        put(5, y, k_col);
+        put(6, y, d_col);
+        put(7, y, k_col);
+        put(56, y, k_col);
+        put(57, y, d_col);
+        put(58, y, k_col);
+    }
+
+    // Helper para desenhar props ASCII
+    let mut draw_prop = |prop: &[&str], px0: usize, py0: usize| {
+        for (ry, row) in prop.iter().enumerate() {
+            for (rx, &ch) in row.as_bytes().iter().enumerate() {
+                if let Some(c) = palette(ch) {
+                    put(px0 + rx, py0 + ry, c);
+                }
+            }
+        }
+    };
+
+    if decor.plant {
+        draw_prop(&PROP_PLANT, 2, 15);
+    }
+    if decor.books {
+        draw_prop(&PROP_BOOKS, 10, 17);
+    }
+    if decor.cushion {
+        draw_prop(&PROP_CUSHION, 19, 20);
+    }
+    if decor.lamp {
+        draw_prop(&PROP_LAMP, 51, 7);
+    }
+
+    // Daijiro 32x32 centralizado em x=16..48, y=2..34 (apenas linhas 0..23 acima da mesa)
+    for (sy, row) in cat_grid.iter().enumerate().take(23) {
+        for (sx, &ch) in row.as_bytes().iter().enumerate() {
+            if let Some(c) = palette(ch) {
+                put(16 + sx, 2 + sy, c);
+            }
+        }
+    }
+}

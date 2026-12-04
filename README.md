@@ -1,34 +1,23 @@
 <p align="center">
-  <img src="assets/icon.png" width="128" alt="Daijiro Desk" />
+  <img src="assets/icon.png" alt="Daijiro Desk" width="128" />
 </p>
 
 <h1 align="center">Daijiro Desk</h1>
 
 <p align="center">
-  Companheiro desktop de foco em <strong>Rust</strong> (<code>iced</code> 0.14) estrelado pelo <strong>Daijiro</strong>, um gatinho frajola em pixel art 32×32 com paleta monocromática suave.
+  Companheiro de escrivaninha em pixel art para Linux, protagonizado pelo <strong>Daijiro</strong> (gato frajola 32×32 em cena 64×36).<br/>
+  Ritual matinal minimalista, companhia silenciosa no fluxo e gamificação gentil sem punição.
 </p>
 
-## Compatibilidade Universal
-- **Qualquer interface gráfica Linux:** construído em `iced` puro, com pop-up sem bordas, transparente, sempre acima (`AlwaysOnTop`) e **arrastável livremente (`✥`)** para qualquer ponto da tela.
-- **Detector multi-ambiente (`src/detector.rs`):** detecta automaticamente **KDE Plasma** (`kdotool`), **Hyprland** (`hyprctl`), **Sway** (`swaymsg`), **X11** (`xdotool` — XFCE, Cinnamon, MATE, Mint, i3) e funciona em modo **Pomodoro / Manual** no GNOME Wayland ou sem ferramenta instalada.
+## Principais Recursos
 
-## Funcionalidades
-- **Daijiro Desk + Pop-up sob demanda:** abre na janela principal e ativa o pop-up flutuante pelo botão `Ativar Pop-up`.
-- **Pomodoro por Projeto:** organize projetos em **Escrita**, **Leitura** e **Estudo** com pausa real (`Pausar` / `Retomar` / `↺`) e presets (`25/5`, `50/10`, `15/3`).
-- **Métricas (Dia, Semana, Mês e Ano):** resumo diário e semanal por padrão (expansível para mês e ano) salvo em `~/.local/share/daijiro-desk/history.csv`.
-- **Sobrevivência, Moedas & Lojinha:** ganhe moedas concluindo blocos de Pomodoro e metas diárias (1h, 2h, 4h) para comprar comida e cuidar da Vida e Fome do Daijiro.
-- **Lembretes de Hábitos:** alertas por horário (`HH:MM`) com notificação no desktop e escala de raiva animada.
-- **Mini-Chat Híbrido & Backup:** cérebro local em Rust + suporte opcional a **Ollama Local** e **Gemini API**, além de backup diário automático e exportar/restaurar `.tar.gz`.
+- **Ritual de Despertar (Modo Manhã):** Check-in rápido de 3 hábitos configuráveis, **Regra das 3 Âncoras** (reset limpo à meia-noite, sem pendências atrasadas) e **Pomodoro de Ignição (15 min)** para vencer a inércia inicial.
+- **Companhia Silenciosa & Espelhamento:** Detecta a janela ativa (KDE Plasma, Hyprland, Sway, COSMIC, X11 ou modo manual) e espelha Escrita, Leitura e Estudo/Física com zero pop-ups ou balões durante o foco.
+- **Gamificação Gentil (Sem Punição):** Barra de **Disposição** no lugar de vida/fome (ao esvaziar, Daijiro tira um cochilo em *modo bolinha de pelo*), petiscos e **objetos permanentes** na cena 64×36 (pilha de livros, vasinho de planta, almofada e luminária de mesa).
+- **Encerramento Noturno:** Ativado automaticamente às 20h (configurável) ou manualmente, com resumo leve do tempo focado.
+- **Hub Central & Destrave (IA) opcional:** Métricas limpas (Hoje/Semana + Mês/Ano), Cantinho, backups automáticos `.tar.gz` e módulo discreto de destrave socrático (Local, Ollama ou Gemini API).
 
-## Instalação Rápida (Linux)
-
-Baixe o `.deb` (Ubuntu/Debian/Mint) ou o `.tar.gz` (Arch/CachyOS/Fedora/outras distros) na aba **Releases**. No `.tar.gz`, basta extrair e rodar:
-
-```bash
-./install-linux.sh
-```
-
-## Compilar do código-fonte
+## Compilar e Instalar (Linux)
 
 ```bash
 cargo build --release
@@ -37,4 +26,4 @@ cargo build --release
 
 ## Licença
 
-Distribuído sob a licença **GNU General Public License v3.0 (GPL-3.0-or-later)**. Veja o arquivo [`LICENSE`](LICENSE) para mais detalhes.
+Distribuído sob a licença **GNU General Public License v3.0 (GPL-3.0-or-later)**. Veja o arquivo [`LICENSE`](LICENSE).

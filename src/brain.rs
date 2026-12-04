@@ -132,92 +132,76 @@ fn current_hour() -> u8 {
 pub fn reply_local(input: &str, saved: &SavedData, seed: usize) -> String {
     let q = input.to_lowercase();
     let (day, week, _, _) = saved.compute_metrics();
-    let proj = saved
-        .active_project()
-        .map(|p| p.name.as_str())
-        .unwrap_or("seus estudos");
+    let active_anchor = saved
+        .anchors
+        .iter()
+        .enumerate()
+        .find(|(i, a)| !a.trim().is_empty() && !saved.anchors_done[*i])
+        .map(|(_, a)| a.trim())
+        .unwrap_or("sua primeira ancora do dia");
     let hour = current_hour();
-
-    if saved.is_dead() {
-        return String::from(
-            "Buuu... tô em modo fantasminha porque passei fome! Clique em Reviver pra gente voltar.",
-        );
-    }
 
     if q.contains("como fui") || q.contains("resumo") || q.contains("métrica") || q.contains("metrica") || q.contains("hoje") {
         return format!(
-            "Hoje você focou {} ({} escrita, {} leitura, {} estudo) e {} na semana! Saldo: {}$.",
+            "Hoje você focou {} ({} escrita, {} leitura, {} estudo) e {} na semana. Sem pressa, passo a passo.",
             format_duration(day.total()),
             format_duration(day.writing_secs),
             format_duration(day.reading_secs),
             format_duration(day.study_secs),
             format_duration(week.total()),
-            saved.coins
         );
     }
 
-    if q.contains("fome") || q.contains("vida") || q.contains("como você") || q.contains("como vc") || q.contains("tudo bem") {
-        return if saved.hunger <= 30 {
+    if q.contains("como você") || q.contains("como vc") || q.contains("tudo bem") || q.contains("disposi") {
+        return if saved.is_curled_nap() {
             format!(
-                "Tô com fome ({}%) e Vida {}%! Se puder me dar um petisco da mochila eu agradeço. Miau!",
-                saved.hunger, saved.hp
+                "Tô enroladinho em modo bolinha de pelo (Disposição {}%). Um carinho ou uma pausa já me anima!",
+                saved.disposition
             )
         } else {
             format!(
-                "Tô ótimo! Vida {}%, Fome {}%, pronto pra focar em \"{proj}\" com você ♥",
-                saved.hp, saved.hunger
+                "Tô sereno aqui no cantinho (Disposição {}%), te acompanhando em \"{active_anchor}\".",
+                saved.disposition
             )
         };
     }
 
     if q.contains("cansad") || q.contains("sono") || q.contains("exaust") || q.contains("desanim") {
-        return if hour < 6 || hour >= 23 {
-            String::from("Já tá tarde! Faz só um bloco curtinho de 15m ou descansa bem pra render amanhã. Miau~")
+        return if hour >= saved.night_hour || hour < 5 {
+            String::from("Já passou da hora de desacelerar. Que tal encerrar o dia e descansar bem?")
         } else {
-            String::from("Pausa de 5 min, água gelada e um alongamento! Depois a gente faz só 15m sem pressão ♥")
+            String::from("Faz uma pausa curta, bebe água e estica as costas. Depois um bloco leve de 15 min resolve.")
         };
     }
 
-    if q.contains("travad") || q.contains("bloqueio") || q.contains("escrev") {
+    if q.contains("travad") || q.contains("bloqueio") || q.contains("escrev") || q.contains("destrav") {
         let tips = [
-            "Truque de gato escritor: escreva 3 linhas feias de propósito só pra quebrar o gelo!",
-            "Não edite enquanto escreve! Solta a ideia no Apostrophe e lapida depois. Miau~",
-            "Se travou, explica em voz alta pra mim o que você quer dizer nesse parágrafo!",
+            "Qual é o menor passo de 5 minutos que você consegue fazer agora sem precisar ficar perfeito?",
+            "Escreve 3 linhas cruas de propósito só para quebrar a página em branco. Depois você lapida.",
+            "Se pudesse explicar essa ideia em uma única frase simples pra mim, qual seria?",
         ];
         return tips[seed % tips.len()].to_string();
     }
 
     if q.contains("física") || q.contains("fisica") || q.contains("curiosidade") {
         let facts = [
-            "Gatos giram no ar sem apoio usando conservação de momento angular! Pura Física felina.",
-            "Um fóton nasce no núcleo do Sol e leva milhares de anos pra sair, mas só 8m20s até a Terra!",
-            "A 2ª Lei da Termodinâmica explica por que a entropia da minha mesa só aumenta!",
-            "No vácuo, uma pena e um livro de Mecânica Clássica caem exatamente juntos!",
+            "Gatos giram no ar sem apoio usando conservação de momento angular. Pura Física felina.",
+            "Um fóton nasce no núcleo do Sol e leva milhares de anos pra sair, mas só 8m20s até a Terra.",
+            "A 2ª Lei da Termodinâmica explica por que a entropia da escrivaninha sempre tende a crescer.",
         ];
         return facts[seed % facts.len()].to_string();
     }
 
-    if q.contains("motiva") || q.contains("procrastin") || q.contains("foco") || q.contains("preguiça") {
+    if q.contains("motiva") || q.contains("foco") || q.contains("preguiça") || q.contains("começar") {
         return format!(
-            "Bora vencer a inércia juntos! Abre \"{proj}\" por só 10 minutinhos — eu vou junto com você! Miau!"
+            "Sem pressão: vamos testar só 15 minutinhos de ignição em \"{active_anchor}\"?"
         );
     }
 
-    if q.contains("oi") || q.contains("olá") || q.contains("ola") || q.contains("bom dia") || q.contains("boa tarde") || q.contains("boa noite") {
-        let greet = if hour < 12 {
-            "Bom dia"
-        } else if hour < 18 {
-            "Boa tarde"
-        } else {
-            "Boa noite"
-        };
-        return format!("{greet}! Miau~ Pronto pra avançar em \"{proj}\"?");
-    }
-
     let fallbacks = [
-        format!("Miau~ Tava pensando em \"{proj}\". Quer puxar um Pomodoro agora?"),
-        format!("Tô te ouvindo da minha mesinha! Hoje já foram {} de foco.", format_duration(day.total())),
-        String::from("Prrr... pergunta 'como fui hoje?', 'me motiva' ou 'curiosidade de física'!"),
+        format!("Tô por aqui. Quer destravar \"{active_anchor}\" com um bloco curto de 15 min?"),
+        format!("Hoje já foram {} de foco tranquilo. O que está te travando agora?", format_duration(day.total())),
+        String::from("Pode mandar a dúvida ou o travamento — vamos quebrar em um passo pequeno."),
     ];
     fallbacks[seed % fallbacks.len()].clone()
 }
@@ -272,19 +256,27 @@ pub fn spawn_chat_reply(
 
 fn build_system_prompt(saved: &SavedData, recent_history: &[(String, String)]) -> String {
     let (day, week, _, _) = saved.compute_metrics();
-    let proj = saved
-        .active_project()
-        .map(|p| p.name.as_str())
-        .unwrap_or("Estudos");
+    let anchors_list: Vec<String> = saved
+        .anchors
+        .iter()
+        .enumerate()
+        .filter(|(_, a)| !a.trim().is_empty())
+        .map(|(i, a)| {
+            let mark = if saved.anchors_done[i] { "[x]" } else { "[ ]" };
+            format!("{mark} {}", a.trim())
+        })
+        .collect();
+    let anchors_str = if anchors_list.is_empty() {
+        String::from("nenhuma definida ainda")
+    } else {
+        anchors_list.join("; ")
+    };
 
     let mut ctx = format!(
-        "Você é o Daijiro, um gatinho frajola de mesa em pixel art que acompanha o usuário enquanto ele escreve, lê e estuda Física. \
-         Responda SEMPRE em português do Brasil, de forma natural, calorosa, levemente bem-humorada e em no máximo 2 ou 3 frases curtas. \
-         Estado real do app: Vida {}%, Fome {}%, Moedas {}$, Projeto atual: \"{}\", Foco hoje: {} (Escrita {}, Leitura {}, Estudo {}), Foco na semana: {}.",
-        saved.hp,
-        saved.hunger,
+        "Você é o Daijiro, um gatinho frajola de escrivaninha em pixel art que atua como companhia silenciosa e ferramenta pontual de destrave socrático.          Responda SEMPRE em português do Brasil, em tom calmo, acolhedor, objetivo e sem cobranças, em no máximo 2 ou 3 frases curtas.          Estado atual: Disposição {}%, Moedas {}$, Âncoras de hoje: {}, Foco hoje: {} (Escrita {}, Leitura {}, Estudo {}), Semana: {}.",
+        saved.disposition,
         saved.coins,
-        proj,
+        anchors_str,
         format_duration(day.total()),
         format_duration(day.writing_secs),
         format_duration(day.reading_secs),
@@ -293,7 +285,7 @@ fn build_system_prompt(saved: &SavedData, recent_history: &[(String, String)]) -
     );
 
     if !recent_history.is_empty() {
-        ctx.push_str("\nHistórico recente da conversa:\n");
+        ctx.push_str("\nHistórico recente:\n");
         for (who, msg) in recent_history.iter().rev().take(4).rev() {
             ctx.push_str(&format!("{who}: {msg}\n"));
         }

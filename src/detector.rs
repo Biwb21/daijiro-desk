@@ -12,8 +12,7 @@ pub enum WindowKind {
     Writing = 1,
     Reading = 2,
     Study = 3,
-    Distraction = 4,
-    Ignored = 5,
+    Ignored = 4,
 }
 
 impl WindowKind {
@@ -22,9 +21,17 @@ impl WindowKind {
             1 => WindowKind::Writing,
             2 => WindowKind::Reading,
             3 => WindowKind::Study,
-            4 => WindowKind::Distraction,
-            5 => WindowKind::Ignored,
+            4 => WindowKind::Ignored,
             _ => WindowKind::Neutral,
+        }
+    }
+
+    pub fn focus_category(self) -> Option<FocusCategory> {
+        match self {
+            WindowKind::Writing => Some(FocusCategory::Writing),
+            WindowKind::Reading => Some(FocusCategory::Reading),
+            WindowKind::Study => Some(FocusCategory::Study),
+            _ => None,
         }
     }
 }
@@ -34,6 +41,7 @@ pub enum FocusCategory {
     Writing,
     Reading,
     Study,
+    Other,
 }
 
 impl FocusCategory {
@@ -41,93 +49,138 @@ impl FocusCategory {
         match self {
             FocusCategory::Writing => "Escrita",
             FocusCategory::Reading => "Leitura",
-            FocusCategory::Study => "Estudo",
+            FocusCategory::Study => "Estudo / Física",
+            FocusCategory::Other => "Outros",
         }
     }
 
     pub fn key(self) -> &'static str {
         match self {
-            FocusCategory::Writing => "escrita",
-            FocusCategory::Reading => "leitura",
-            FocusCategory::Study => "estudo",
+            FocusCategory::Writing => "writing",
+            FocusCategory::Reading => "reading",
+            FocusCategory::Study => "study",
+            FocusCategory::Other => "other",
         }
     }
 
     pub fn from_key(s: &str) -> Option<Self> {
         match s.trim().to_lowercase().as_str() {
-            "escrita" | "writing" => Some(FocusCategory::Writing),
-            "leitura" | "reading" => Some(FocusCategory::Reading),
-            "estudo" | "study" => Some(FocusCategory::Study),
+            "writing" | "escrita" => Some(FocusCategory::Writing),
+            "reading" | "leitura" => Some(FocusCategory::Reading),
+            "study" | "estudo" | "physics" => Some(FocusCategory::Study),
+            "other" | "outros" => Some(FocusCategory::Other),
             _ => None,
         }
     }
+}
 
-    pub fn next(self) -> Self {
-        match self {
-            FocusCategory::Writing => FocusCategory::Reading,
-            FocusCategory::Reading => FocusCategory::Study,
-            FocusCategory::Study => FocusCategory::Writing,
-        }
-    }
-
-    pub fn active_label(self) -> &'static str {
-        match self {
-            FocusCategory::Writing => "Escrevendo junto!",
-            FocusCategory::Reading => "Lendo junto!",
-            FocusCategory::Study => "Estudando junto!",
-        }
-    }
-
-    pub fn nudge_back_quote(self) -> &'static str {
-        match self {
-            FocusCategory::Writing => "Miau! Bora voltar pra escrita? Tô aqui contigo!",
-            FocusCategory::Reading => "Ei! Bora voltar pra leitura? Só mais algumas páginas!",
-            FocusCategory::Study => "Os estudos não vão se fazer sozinhos! Bora voltar!",
-        }
-    }
+/// Trait desacoplada para backends de detecção de janela ativa em Linux (Wayland/X11).
+pub trait WindowWatcher: Send + Sync {
+    fn backend_label(&self) -> &'static str;
+    fn active_window(&self) -> Option<(String, String)>;
 }
 
 #[derive(Debug, Clone)]
-enum Backend {
+pub enum Backend {
+    KdeKdotool(PathBuf),
     Hyprland(PathBuf),
     Sway(PathBuf),
-    KdeKdotool(PathBuf),
+    Cosmic(Option<PathBuf>),
     X11Xdotool(PathBuf),
-    ManualOnly,
+    Manual,
 }
 
-impl Backend {
-    fn label(&self) -> &'static str {
+impl WindowWatcher for Backend {
+    fn backend_label(&self) -> &'static str {
         match self {
+            Backend::KdeKdotool(_) => "KDE Plasma (kdotool)",
             Backend::Hyprland(_) => "Hyprland (hyprctl)",
             Backend::Sway(_) => "Sway (swaymsg)",
-            Backend::KdeKdotool(_) => "KDE Plasma (kdotool)",
+            Backend::Cosmic(Some(_)) => "COSMIC (IPC/X11)",
+            Backend::Cosmic(None) => "COSMIC (Modo Manual)",
             Backend::X11Xdotool(_) => "X11 (xdotool)",
-            Backend::ManualOnly => "Manual / Pomodoro",
+            Backend::Manual => "Manual / Pomodoro",
+        }
+    }
+
+    fn active_window(&self) -> Option<(String, String)> {
+        match self {
+            Backend::KdeKdotool(bin) => {
+                let id = run_cmd(bin, &["getactivewindow"]);
+                if id.is_empty() {
+                    return None;
+                }
+                let title = run_cmd(bin, &["getwindowname", &id]);
+                let class = run_cmd(bin, &["getwindowclassname", &id]);
+                Some((title, class))
+            }
+            Backend::Hyprland(bin) => {
+                let json = run_cmd(bin, &["activewindow", "-j"]);
+                if json.is_empty() {
+                    return None;
+                }
+                let title = extract_json_field(&json, "title").unwrap_or_default();
+                let class = extract_json_field(&json, "class").unwrap_or_default();
+                Some((title, class))
+            }
+            Backend::Sway(bin) => {
+                let out = run_cmd(bin, &["-t", "get_tree"]);
+                if let Some(pos) = out.find("\"focused\": true") {
+                    let start = pos.saturating_sub(400);
+                    let slice = &out[start..pos];
+                    let title = extract_json_field(slice, "name").unwrap_or_default();
+                    let class = extract_json_field(slice, "app_id").unwrap_or_default();
+                    return Some((title, class));
+                }
+                None
+            }
+            Backend::Cosmic(Some(bin)) => {
+                let id = run_cmd(bin, &["getactivewindow"]);
+                if id.is_empty() {
+                    return None;
+                }
+                let title = run_cmd(bin, &["getwindowname", &id]);
+                let class = run_cmd(bin, &["getwindowclassname", &id]);
+                Some((title, class))
+            }
+            Backend::Cosmic(None) => None,
+            Backend::X11Xdotool(bin) => {
+                let id = run_cmd(bin, &["getactivewindow"]);
+                if id.is_empty() {
+                    return None;
+                }
+                let title = run_cmd(bin, &["getwindowname", &id]);
+                let class = run_cmd(bin, &["getwindowclassname", &id]);
+                Some((title, class))
+            }
+            Backend::Manual => None,
         }
     }
 }
 
-fn find_bin(name: &str) -> Option<PathBuf> {
-    let mut candidates = Vec::new();
-    if let Some(home) = std::env::var_os("HOME") {
-        let h = PathBuf::from(home);
-        candidates.push(h.join(".cargo/bin").join(name));
-        candidates.push(h.join(".local/bin").join(name));
+fn find_in_path(name: &str) -> Option<PathBuf> {
+    if let Ok(path_var) = std::env::var("PATH") {
+        for dir in std::env::split_paths(&path_var) {
+            let candidate = dir.join(name);
+            if candidate.is_file() {
+                return Some(candidate);
+            }
+        }
     }
-    candidates.push(PathBuf::from("/usr/local/bin").join(name));
-    candidates.push(PathBuf::from("/usr/bin").join(name));
-    candidates.push(PathBuf::from("/bin").join(name));
-
-    for path in candidates {
-        if path.is_file() {
-            return Some(path);
+    if let Some(home) = std::env::var_os("HOME") {
+        let cargo_bin = PathBuf::from(&home).join(".cargo/bin").join(name);
+        if cargo_bin.is_file() {
+            return Some(cargo_bin);
+        }
+        let local_bin = PathBuf::from(&home).join(".local/bin").join(name);
+        if local_bin.is_file() {
+            return Some(local_bin);
         }
     }
     None
 }
 
-fn detect_backend() -> Backend {
+pub fn detect_backend() -> Backend {
     let desktop = std::env::var("XDG_CURRENT_DESKTOP")
         .unwrap_or_default()
         .to_lowercase();
@@ -135,190 +188,149 @@ fn detect_backend() -> Backend {
         .unwrap_or_default()
         .to_lowercase();
 
-    if std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some() {
-        if let Some(bin) = find_bin("hyprctl") {
-            return Backend::Hyprland(bin);
-        }
+    if desktop.contains("cosmic") {
+        return Backend::Cosmic(find_in_path("xdotool"));
     }
-
-    if std::env::var_os("SWAYSOCK").is_some() {
-        if let Some(bin) = find_bin("swaymsg") {
-            return Backend::Sway(bin);
-        }
-    }
-
-    if desktop.contains("kde") {
-        if let Some(bin) = find_bin("kdotool") {
-            return Backend::KdeKdotool(bin);
-        }
-    }
-
-    if session == "x11" || (session.is_empty() && std::env::var_os("DISPLAY").is_some()) {
-        if let Some(bin) = find_bin("xdotool") {
-            return Backend::X11Xdotool(bin);
-        }
-    }
-
-    // Fallback: tenta kdotool se estiver instalado mesmo sem XDG_CURRENT_DESKTOP
-    if let Some(bin) = find_bin("kdotool") {
+    if (desktop.contains("kde") || desktop.contains("plasma"))
+        && let Some(bin) = find_in_path("kdotool")
+    {
         return Backend::KdeKdotool(bin);
     }
-    if let Some(bin) = find_bin("xdotool") {
+    if std::env::var("HYPRLAND_INSTANCE_SIGNATURE").is_ok()
+        && let Some(bin) = find_in_path("hyprctl")
+    {
+        return Backend::Hyprland(bin);
+    }
+    if std::env::var("SWAYSOCK").is_ok()
+        && let Some(bin) = find_in_path("swaymsg")
+    {
+        return Backend::Sway(bin);
+    }
+    if session == "x11"
+        && let Some(bin) = find_in_path("xdotool")
+    {
         return Backend::X11Xdotool(bin);
     }
-
-    Backend::ManualOnly
+    if let Some(bin) = find_in_path("kdotool") {
+        return Backend::KdeKdotool(bin);
+    }
+    if let Some(bin) = find_in_path("xdotool") {
+        return Backend::X11Xdotool(bin);
+    }
+    Backend::Manual
 }
 
-/// Retorna o `AtomicU8` atualizado em background e o nome do detector ativo para exibir na Central.
-pub fn spawn_window_watcher() -> (Arc<AtomicU8>, &'static str) {
-    let latest = Arc::new(AtomicU8::new(WindowKind::Neutral as u8));
-    let shared = Arc::clone(&latest);
+pub fn backend_name() -> &'static str {
+    detect_backend().backend_label()
+}
+
+pub fn spawn_detector_thread(shared_kind: Arc<AtomicU8>) {
     let backend = detect_backend();
-    let label = backend.label();
-
-    if !matches!(backend, Backend::ManualOnly) {
-        thread::spawn(move || {
-            let debug = std::env::var_os("COMPANION_DEBUG").is_some();
-            if debug {
-                eprintln!("[daijiro] detector ativo: {}", backend.label());
-            }
-            let mut last_logged = String::new();
-            loop {
-                let (class, title) = query_active_window(&backend);
-                let kind = classify_window(&class, &title, debug, &mut last_logged);
-                shared.store(kind as u8, Ordering::Relaxed);
-                thread::sleep(Duration::from_millis(250));
-            }
-        });
-    }
-
-    (latest, label)
+    thread::spawn(move || loop {
+        let kind = match backend.active_window() {
+            Some((title, class)) => classify(&title, &class),
+            None => WindowKind::Neutral,
+        };
+        shared_kind.store(kind as u8, Ordering::Relaxed);
+        thread::sleep(Duration::from_millis(1200));
+    });
 }
 
-fn query_active_window(backend: &Backend) -> (String, String) {
-    match backend {
-        Backend::KdeKdotool(bin) => {
-            let class = run_cmd(bin, &["getactivewindow", "getwindowclassname"]);
-            let title = run_cmd(bin, &["getactivewindow", "getwindowname"]);
-            (class.to_lowercase(), title.to_lowercase())
-        }
-        Backend::X11Xdotool(bin) => {
-            let class = run_cmd(bin, &["getactivewindow", "getwindowclassname"]);
-            let title = run_cmd(bin, &["getactivewindow", "getwindowname"]);
-            (class.to_lowercase(), title.to_lowercase())
-        }
-        Backend::Hyprland(bin) => {
-            let json = run_cmd(bin, &["activewindow", "-j"]);
-            let class = extract_json_field(&json, "class").unwrap_or_default();
-            let title = extract_json_field(&json, "title").unwrap_or_default();
-            (class.to_lowercase(), title.to_lowercase())
-        }
-        Backend::Sway(bin) => {
-            let json = run_cmd(bin, &["-t", "get_tree"]);
-            if let Some(pos) = json.find("\"focused\": true") {
-                let start = pos.saturating_sub(400);
-                let end = (pos + 400).min(json.len());
-                let slice = &json[start..end];
-                let class = extract_json_field(slice, "app_id")
-                    .or_else(|| extract_json_field(slice, "class"))
-                    .unwrap_or_default();
-                let title = extract_json_field(slice, "name").unwrap_or_default();
-                return (class.to_lowercase(), title.to_lowercase());
-            }
-            (String::new(), String::new())
-        }
-        Backend::ManualOnly => (String::new(), String::new()),
-    }
-}
+fn classify(title: &str, class: &str) -> WindowKind {
+    let t = title.to_lowercase();
+    let c = class.to_lowercase();
 
-fn classify_window(class: &str, title: &str, debug: bool, last_logged: &mut String) -> WindowKind {
-    if debug {
-        let line = format!("[daijiro] class={class:?} | title={title:?}");
-        if line != *last_logged {
-            eprintln!("{line}");
-            *last_logged = line;
-        }
+    if t.is_empty() && c.is_empty() {
+        return WindowKind::Neutral;
     }
 
-    if class.is_empty()
-        || class.contains("daijiro-desk")
-        || title.contains("daijiro desk") || title.contains("daijiro pop-up")
-        || title.contains("daijiro desk")
-        || class.contains("spectacle")
-        || class.contains("krunner")
-        || class.contains("plasmashell")
-    {
+    // Ignorar o próprio Daijiro Desk e elementos do painel do sistema
+    let ignored = [
+        "daijiro",
+        "plasmashell",
+        "krunner",
+        "latte-dock",
+        "waybar",
+        "cosmic-panel",
+    ];
+    if ignored.iter().any(|k| t.contains(k) || c.contains(k)) {
         return WindowKind::Ignored;
     }
 
-    // 1) Escrita
-    if class.contains("apostrophe")
-        || title.contains("apostrophe")
-        || title.contains("overleaf")
-        || class.contains("libreoffice-writer")
-    {
+    // 1) Escrita (Apostrophe, Markdown, LibreOffice, Overleaf, etc.)
+    let writing = [
+        "apostrophe",
+        "somas.apostrophe",
+        "libreoffice",
+        "soffice",
+        "writer",
+        "overleaf",
+        "typora",
+        "marktext",
+        "ghostwriter",
+        "google docs",
+        "documentos google",
+        "notion",
+        ".md",
+        ".tex",
+    ];
+    if writing.iter().any(|k| t.contains(k) || c.contains(k)) {
         return WindowKind::Writing;
     }
 
-    // 2) Leitura
-    if class.contains("blue-pages")
-        || class.contains("blue_pages")
-        || class.contains("karikari")
-        || title.contains("blue pages")
-        || class.contains("evince")
-        || class.contains("papers")
-        || class.contains("okular")
-        || title.contains("document viewer")
-        || title.contains("visualizador de documentos")
-    {
+    // 2) Leitura (Blue Pages, Evince, Papers, Okular, Zathura, PDF/EPUB)
+    let reading = [
+        "blue pages",
+        "blue-pages",
+        "blue_pages",
+        "bluepages",
+        "evince",
+        "papers",
+        "okular",
+        "zathura",
+        "foliate",
+        "calibre",
+        "document viewer",
+        "visualizador de documentos",
+        ".pdf",
+        ".epub",
+    ];
+    if reading.iter().any(|k| t.contains(k) || c.contains(k)) {
         return WindowKind::Reading;
     }
 
-    // 3) Estudo
-    let study_apps = [
+    // 3) Estudo / Física (Obsidian, Anki, Zotero, Moodle, SIGAA, arXiv, código/pesquisa)
+    let study = [
         "obsidian",
         "anki",
         "zotero",
-        "logseq",
-        "libreoffice",
         "moodle",
         "sigaa",
         "classroom",
-        "khan academy",
-        "coursera",
         "arxiv",
         "wikipedia",
-        "wikipédia",
-        "scholar.google",
+        "wolfram",
+        "desmos",
+        "geogebra",
+        "jupyter",
+        "physic",
+        "física",
+        "fisica",
+        "cálculo",
+        "calculo",
+        "mecânica",
+        "mecanica",
+        "termodin",
+        "eletromag",
+        "quântica",
+        "quantica",
+        "code",
+        "zed",
+        "neovim",
+        "helix",
     ];
-    if study_apps
-        .iter()
-        .any(|s| class.contains(s) || title.contains(s))
-    {
+    if study.iter().any(|k| t.contains(k) || c.contains(k)) {
         return WindowKind::Study;
-    }
-
-    // 4) Distrações comuns
-    let distractions = [
-        "youtube",
-        "instagram",
-        "tiktok",
-        "twitch",
-        "reddit",
-        "x.com",
-        "twitter",
-        "netflix",
-        "prime video",
-        "steam",
-        "discord",
-        "whatsapp",
-    ];
-    if distractions
-        .iter()
-        .any(|d| title.contains(d) || class.contains(d))
-    {
-        return WindowKind::Distraction;
     }
 
     WindowKind::Neutral
@@ -359,9 +371,8 @@ fn extract_json_field(json: &str, key: &str) -> Option<String> {
     None
 }
 
-/// No Wayland (xdg-shell), janelas normais não podem forçar AlwaysOnTop sozinhas.
-/// Esta função aplica "Manter Acima" (ABOVE) e "Ignorar Barra de Tarefas" (SKIP_TASKBAR)
-/// automaticamente no KDE Plasma (via kdotool) e no Hyprland (via hyprctl).
+/// Aplica "Manter Acima" (ABOVE) e "Ignorar Barra de Tarefas" (SKIP_TASKBAR)
+/// no KDE Plasma (via kdotool) e pin no Hyprland (via hyprctl).
 pub fn pin_popup_on_top(window_title: &str) {
     let title = window_title.to_string();
     let backend = detect_backend();
