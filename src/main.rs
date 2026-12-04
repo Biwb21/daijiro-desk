@@ -28,8 +28,6 @@ use storage::{Project, SavedData, format_duration};
 const LOCK_PATH: &str = "/tmp/daijiro-desk.lock";
 const POPUP_W: f32 = 276.0;
 const POPUP_H: f32 = 360.0;
-const HIDDEN_W: f32 = 104.0;
-const HIDDEN_H: f32 = 92.0;
 
 const HUNGER_TICK_SECS: u64 = 240;
 const STARVE_HP_TICK_SECS: u64 = 90;
@@ -430,11 +428,7 @@ impl LeoCompanion {
     }
 
     fn popup_size(&self) -> Size {
-        if self.popup_hidden {
-            Size::new(HIDDEN_W, HIDDEN_H)
-        } else {
-            Size::new(POPUP_W, POPUP_H)
-        }
+        Size::new(POPUP_W, POPUP_H)
     }
 
     fn subscription(&self) -> Subscription<Message> {
@@ -574,9 +568,7 @@ impl LeoCompanion {
             self.popup_hidden = false;
             self.appear_step = Some(0);
             self.hiding_step = None;
-            if let Some(id) = self.popup_window_id {
-                return window::resize(id, self.popup_size());
-            }
+
         }
         Task::none()
     }
@@ -1159,13 +1151,13 @@ impl LeoCompanion {
                     }
                 }
 
-                if let Some((step, id)) = self.hiding_step {
+                if let Some((step, _id)) = self.hiding_step {
                     if step + 1 < sprites::HIDING.len() {
-                        self.hiding_step = Some((step + 1, id));
+                        self.hiding_step = Some((step + 1, _id));
                     } else {
                         self.hiding_step = None;
                         self.popup_hidden = true;
-                        return window::resize(id, self.popup_size());
+                        return Task::none();
                     }
                 }
             }
@@ -1361,13 +1353,13 @@ impl LeoCompanion {
                 }
             }
 
-            Message::PopBack(id) => {
+            Message::PopBack(_id) => {
                 self.popup_hidden = false;
                 self.appear_step = Some(0);
                 self.hiding_step = None;
                 self.say("Miau! Voltei pra te acompanhar! ♥", 5);
                 sound::play(Sfx::PopIn, self.muted);
-                return window::resize(id, self.popup_size());
+                return Task::none();
             }
 
             Message::ToggleAppPause => {
@@ -2417,34 +2409,40 @@ impl LeoCompanion {
         };
 
         if self.popup_hidden {
-            let peek_canvas = container(
-                canvas::Canvas::new(SpriteCanvas {
-                    grid: self.current_grid(true),
-                })
-                .width(84)
-                .height(72),
+            let peek_btn = button(
+                column![
+                    container(
+                        canvas::Canvas::new(SpriteCanvas {
+                            grid: self.current_grid(true),
+                        })
+                        .width(88)
+                        .height(76),
+                    )
+                    .padding(2)
+                    .style(|_theme| container::Style {
+                        background: Some(sprites::STAGE_BG.into()),
+                        border: Border {
+                            radius: 8.0.into(),
+                            width: 1.0,
+                            color: Color::from_rgb(0.20, 0.21, 0.24),
+                        },
+                        ..Default::default()
+                    }),
+                    text("↑ Daijiro").size(10).color(ink_light),
+                ]
+                .spacing(3)
+                .align_x(Alignment::Center),
             )
-            .padding(2)
-            .style(move |_theme| container::Style {
-                background: Some(sprites::STAGE_BG.into()),
-                border: Border {
-                    radius: 12.0.into(),
-                    width: 2.0,
-                    color: border_color,
-                },
-                ..Default::default()
-            });
+            .padding(6)
+            .style(mono_button_style)
+            .on_press(Message::PopBack(id));
 
-            let clickable_peek = mouse_area(peek_canvas)
-                .on_press(Message::PopBack(id))
-                .interaction(mouse::Interaction::Pointer);
-
-            return container(clickable_peek)
+            return container(peek_btn)
                 .width(Length::Fill)
                 .height(Length::Fill)
-                .align_x(Alignment::Center)
-                .align_y(Alignment::Center)
-                .padding(6)
+                .align_x(Alignment::End)
+                .align_y(Alignment::End)
+                .padding(10)
                 .into();
         }
 
