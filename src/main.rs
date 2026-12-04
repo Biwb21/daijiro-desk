@@ -59,6 +59,18 @@ enum OpenMenu {
     Break,
 }
 
+/// Micro-ações espontâneas para o Daijiro parecer vivo sem gerar distrações.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum LifeAction {
+    Blink,
+    LookAround,
+    Yawn,
+    Stretch,
+    Groom,
+    Doze,
+    HappyPurr,
+}
+
 fn acquire_single_instance_lock() -> bool {
     if let Ok(pid_str) = fs::read_to_string(LOCK_PATH) {
         let pid = pid_str.trim();
@@ -135,12 +147,15 @@ impl<Message> canvas::Program<Message> for SpriteCanvas {
     }
 }
 
-/// Linha de progresso de 2px embutida rente à base da moldura do Daijiro.
-struct ThinProgressCanvas {
+/// Palco circular com anel segmentado estilo 8-bit (24 blocos pixelados) ao redor do Daijiro 32x32.
+struct RingStageCanvas {
+    grid: &'static [&'static str; 32],
     ratio: f32,
+    is_break: bool,
+    pulse_on: bool,
 }
 
-impl<Message> canvas::Program<Message> for ThinProgressCanvas {
+impl<Message> canvas::Program<Message> for RingStageCanvas {
     type State = ();
 
     fn draw(
@@ -152,15 +167,78 @@ impl<Message> canvas::Program<Message> for ThinProgressCanvas {
         _cursor: mouse::Cursor,
     ) -> Vec<Geometry> {
         let mut frame = Frame::new(renderer, bounds.size());
-        frame.fill_rectangle(
-            Point::ORIGIN,
-            bounds.size(),
-            Color::from_rgba(0.14, 0.15, 0.17, 0.85),
+        let cx = bounds.width * 0.5;
+        let cy = bounds.height * 0.5;
+        let outer_r = bounds.width.min(bounds.height) * 0.44;
+        let inner_r = outer_r - 11.0;
+
+        // Fundo circular estilo papel / e-ink atrás do Daijiro
+        let disc = canvas::Path::circle(Point::new(cx, cy), inner_r);
+        frame.fill(&disc, sprites::STAGE_BG);
+        frame.stroke(
+            &disc,
+            canvas::Stroke::default()
+                .with_width(1.5)
+                .with_color(Color::from_rgba(0.18, 0.19, 0.22, 0.45)),
         );
-        let fill_w = (bounds.width * self.ratio.clamp(0.0, 1.0)).max(0.0);
-        if fill_w > 0.0 {
-            frame.fill_rectangle(Point::ORIGIN, Size::new(fill_w, bounds.height), CREAM_ACCENT);
+
+        // 24 segmentos pixelados estilo 8-bit ao redor do círculo (começando às 12h, sentido horário)
+        const SEGMENTS: usize = 24;
+        let clamped = self.ratio.clamp(0.0, 1.0);
+        let lit_count = if self.is_break {
+            ((1.0 - clamped) * SEGMENTS as f32).ceil() as usize
+        } else {
+            (clamped * SEGMENTS as f32).round() as usize
+        };
+
+        let dim_col = Color::from_rgba(0.84, 0.83, 0.78, 0.16);
+        let lit_col = if self.is_break {
+            Color::from_rgb(0.90, 0.88, 0.82)
+        } else {
+            CREAM_ACCENT
+        };
+
+        for i in 0..SEGMENTS {
+            let angle = -std::f32::consts::FRAC_PI_2
+                + (i as f32 / SEGMENTS as f32) * std::f32::consts::TAU;
+            let sx = (cx + angle.cos() * outer_r).round();
+            let sy = (cy + angle.sin() * outer_r).round();
+
+            let is_lit = i < lit_count;
+            let is_head = !self.is_break && i == lit_count && clamped < 1.0;
+            let (col, sz) = if is_lit {
+                (lit_col, 6.0_f32)
+            } else if is_head && self.pulse_on {
+                (CREAM_HOVER, 6.0_f32)
+            } else {
+                (dim_col, 4.0_f32)
+            };
+
+            frame.fill_rectangle(
+                Point::new(sx - sz * 0.5, sy - sz * 0.5),
+                Size::new(sz, sz),
+                col,
+            );
         }
+
+        // Daijiro 32x32 centralizado dentro do círculo (escala inteira 3x = 96x96)
+        let sprite_px = 3.0_f32;
+        let sprite_size = sprite_px * 32.0;
+        let ox = (cx - sprite_size * 0.5).round();
+        let oy = (cy - sprite_size * 0.5 + 2.0).round();
+
+        for (y, row) in self.grid.iter().enumerate() {
+            for (x, ch) in row.bytes().enumerate() {
+                if let Some(color) = sprites::palette(ch) {
+                    frame.fill_rectangle(
+                        Point::new(ox + x as f32 * sprite_px, oy + y as f32 * sprite_px),
+                        Size::new(sprite_px + 0.25, sprite_px + 0.25),
+                        color,
+                    );
+                }
+            }
+        }
+
         vec![frame.into_geometry()]
     }
 }
@@ -181,6 +259,11 @@ struct DaijiroDesk {
     current_hour: u8,
     anim_tick: usize,
     pet_ticks_left: u8,
+    pet_streak: u8,
+    pet_streak_cooldown: u8,
+    life_action: Option<(LifeAction, u8)>,
+    next_life_secs: u64,
+    rng_state: u64,
     last_tick_unix: u64,
     clock_check_counter: u64,
 }
@@ -192,6 +275,8 @@ enum Message {
     WindowClosed(window::Id),
     DragCard,
     ToggleAlwaysOnTop,
+    ShowSystemMenu,
+    ToggleTitlebar,
     MinimizeToBackground,
     ToggleMute,
     CloseApp,
@@ -260,6 +345,11 @@ impl DaijiroDesk {
             current_hour: storage::current_local_hour(),
             anim_tick: 0,
             pet_ticks_left: 0,
+            pet_streak: 0,
+            pet_streak_cooldown: 0,
+            life_action: None,
+            next_life_secs: 9,
+            rng_state: storage::now_unix_secs() ^ 0x5A17_9E37_79B9_7F4A,
             last_tick_unix: storage::now_unix_secs(),
             clock_check_counter: 0,
         };
@@ -317,9 +407,68 @@ impl DaijiroDesk {
         }
     }
 
+    fn next_rand(&mut self) -> u64 {
+        self.rng_state = self
+            .rng_state
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        self.rng_state >> 16
+    }
+
+    fn trigger_spontaneous_life(&mut self) {
+        let r = self.next_rand();
+        match &self.state {
+            CardState::Idle => {
+                let (action, ticks) = match r % 6 {
+                    0 => (LifeAction::Blink, 8),
+                    1 => (LifeAction::LookAround, 15),
+                    2 => (LifeAction::Yawn, 12),
+                    3 => (LifeAction::Stretch, 12),
+                    4 => (LifeAction::Groom, 14),
+                    _ => (LifeAction::Doze, 18),
+                };
+                self.life_action = Some((action, ticks));
+                self.next_life_secs = 10 + (self.next_rand() % 14);
+            }
+            CardState::Pausa { .. } => {
+                let (action, ticks) = match r % 4 {
+                    0 => (LifeAction::Stretch, 14),
+                    1 => (LifeAction::Yawn, 12),
+                    2 => (LifeAction::LookAround, 14),
+                    _ => (LifeAction::Doze, 16),
+                };
+                self.life_action = Some((action, ticks));
+                self.next_life_secs = 12 + (self.next_rand() % 12);
+            }
+            CardState::FocoAtivo { paused: false, .. } => {
+                // Durante foco ativo: apenas um gesto ultra-discreto e silencioso de vez em quando
+                let (action, ticks) = if r % 2 == 0 {
+                    (LifeAction::Blink, 6)
+                } else {
+                    (LifeAction::LookAround, 8)
+                };
+                self.life_action = Some((action, ticks));
+                self.next_life_secs = 32 + (self.next_rand() % 24);
+            }
+            _ => {
+                self.next_life_secs = 14;
+            }
+        }
+    }
+
     fn current_sprite_grid(&self) -> &'static [&'static str; 32] {
         let frames: &[[&str; 32]] = if self.pet_ticks_left > 0 {
             sprites::PETTING
+        } else if let Some((action, _)) = self.life_action {
+            match action {
+                LifeAction::Blink => sprites::BLINK,
+                LifeAction::LookAround => sprites::LOOK_AROUND,
+                LifeAction::Yawn => sprites::YAWN,
+                LifeAction::Stretch => sprites::STRETCH,
+                LifeAction::Groom => sprites::BREAK,
+                LifeAction::Doze => sprites::DOZE,
+                LifeAction::HappyPurr => sprites::HAPPY_PURR,
+            }
         } else {
             match &self.state {
                 CardState::Idle | CardState::ConfigurandoFoco => {
@@ -353,6 +502,13 @@ impl DaijiroDesk {
                 if self.pet_ticks_left > 0 {
                     self.pet_ticks_left -= 1;
                 }
+                if let Some((act, left)) = self.life_action {
+                    if left <= 1 {
+                        self.life_action = None;
+                    } else {
+                        self.life_action = Some((act, left - 1));
+                    }
+                }
                 let raw = WindowKind::from_u8(self.watcher.load(Ordering::Relaxed));
                 if raw != WindowKind::Ignored {
                     self.current_window_kind = raw;
@@ -372,6 +528,21 @@ impl DaijiroDesk {
                     }
                     if self.data.always_on_top {
                         detector::set_always_on_top("Daijiro Desk", true);
+                    }
+                }
+
+                if self.pet_streak_cooldown > 0 {
+                    self.pet_streak_cooldown -= 1;
+                    if self.pet_streak_cooldown == 0 {
+                        self.pet_streak = 0;
+                    }
+                }
+
+                if self.pet_ticks_left == 0 && self.life_action.is_none() {
+                    if self.next_life_secs <= 1 {
+                        self.trigger_spontaneous_life();
+                    } else {
+                        self.next_life_secs -= 1;
                     }
                 }
 
@@ -448,6 +619,14 @@ impl DaijiroDesk {
             }
 
             Message::ToggleAlwaysOnTop => {
+                // No GNOME Wayland, o Mutter bloqueia AlwaysOnTop automático:
+                // abrimos o menu nativo do sistema direto no cursor ("Sempre no topo").
+                if detector::is_gnome_wayland() {
+                    if let Some(id) = self.window_id {
+                        return window::show_system_menu(id);
+                    }
+                    return Task::none();
+                }
                 self.data.always_on_top = !self.data.always_on_top;
                 storage::save(&self.data);
                 detector::set_always_on_top("Daijiro Desk", self.data.always_on_top);
@@ -458,6 +637,22 @@ impl DaijiroDesk {
                         window::Level::Normal
                     };
                     window::set_level(id, level)
+                } else {
+                    Task::none()
+                }
+            }
+
+            Message::ShowSystemMenu => {
+                if let Some(id) = self.window_id {
+                    window::show_system_menu(id)
+                } else {
+                    Task::none()
+                }
+            }
+
+            Message::ToggleTitlebar => {
+                if let Some(id) = self.window_id {
+                    window::toggle_decorations(id)
                 } else {
                     Task::none()
                 }
@@ -478,8 +673,18 @@ impl DaijiroDesk {
             }
 
             Message::PetDaijiro => {
-                self.pet_ticks_left = 10;
-                sound::play(Sfx::Pet, self.data.muted);
+                self.pet_streak = self.pet_streak.saturating_add(1);
+                self.pet_streak_cooldown = 4;
+                if self.pet_streak >= 3 {
+                    self.pet_streak = 0;
+                    self.pet_ticks_left = 0;
+                    self.life_action = Some((LifeAction::HappyPurr, 14));
+                    sound::play(Sfx::Complete, self.data.muted);
+                } else {
+                    self.life_action = None;
+                    self.pet_ticks_left = 10;
+                    sound::play(Sfx::Pet, self.data.muted);
+                }
                 Task::none()
             }
 
@@ -676,7 +881,7 @@ impl DaijiroDesk {
             CardState::FocoAtivo {
                 controls_open: false,
                 ..
-            } => 138.0,
+            } => 180.0,
             CardState::FocoAtivo {
                 controls_open: true,
                 ..
@@ -743,7 +948,8 @@ impl DaijiroDesk {
                 .align_y(Alignment::Center)
                 .style(ghost_drag_style),
         )
-        .on_press(Message::DragCard);
+        .on_press(Message::DragCard)
+        .on_right_press(Message::ShowSystemMenu);
 
         let mut r = row![drag_btn]
             .spacing(3)
@@ -779,7 +985,10 @@ impl DaijiroDesk {
         };
 
         r.push(Space::new().width(Length::Fill))
-            .push(icon_btn("▲", self.data.always_on_top, Message::ToggleAlwaysOnTop))
+            .push(
+                mouse_area(icon_btn("▲", self.data.always_on_top, Message::ToggleAlwaysOnTop))
+                    .on_right_press(Message::ToggleTitlebar),
+            )
             .push(icon_btn(
                 if self.data.muted { "×♪" } else { "♪" },
                 false,
@@ -790,33 +999,37 @@ impl DaijiroDesk {
             .into()
     }
 
-    /// Palco estilo papel / e-ink com moldura dupla suave e progresso opcional de 2px embutido na base.
-    fn eink_stage<'a>(&'a self, size: f32, progress: Option<f32>, on_press: Message) -> Element<'a, Message> {
+    /// Palco estilo papel / e-ink com moldura dupla suave (usado no estado Idle).
+    fn eink_stage<'a>(&'a self, size: f32, on_press: Message) -> Element<'a, Message> {
         let sprite = canvas::Canvas::new(SpriteCanvas {
             grid: self.current_sprite_grid(),
         })
         .width(Length::Fixed(size))
         .height(Length::Fixed(size));
 
-        let mut inner_col = column![sprite].spacing(0).align_x(Alignment::Center);
-
-        if let Some(ratio) = progress {
-            inner_col = inner_col.push(
-                canvas::Canvas::new(ThinProgressCanvas { ratio })
-                    .width(Length::Fixed(size))
-                    .height(Length::Fixed(2.0)),
-            );
-        }
-
-        let inner_frame = container(inner_col).padding(1).style(eink_inner_frame_style);
+        let inner_frame = container(sprite).padding(1).style(eink_inner_frame_style);
         let outer_bezel = container(inner_frame).padding(3).style(eink_outer_bezel_style);
 
         mouse_area(outer_bezel).on_press(on_press).into()
     }
 
+    /// Palco circular com anel segmentado 8-bit ao redor do Daijiro (usado em FocoAtivo e Pausa).
+    fn ring_stage<'a>(&'a self, ratio: f32, is_break: bool, on_press: Message) -> Element<'a, Message> {
+        let ring = canvas::Canvas::new(RingStageCanvas {
+            grid: self.current_sprite_grid(),
+            ratio,
+            is_break,
+            pulse_on: (self.anim_tick / 3) % 2 == 0,
+        })
+        .width(Length::Fixed(156.0))
+        .height(Length::Fixed(156.0));
+
+        mouse_area(ring).on_press(on_press).into()
+    }
+
     fn view_idle(&self) -> Element<'_, Message> {
         let top = self.window_controls(None, false);
-        let stage = self.eink_stage(128.0, None, Message::PetDaijiro);
+        let stage = self.eink_stage(128.0, Message::PetDaijiro);
 
         let focus_btn = button(
             container(text("Focar").size(13))
@@ -1036,7 +1249,7 @@ impl DaijiroDesk {
         };
 
         // Progresso de 2px embutido diretamente na base da moldura do Daijiro
-        let stage = self.eink_stage(112.0, Some(ratio), Message::ToggleFocusControls);
+        let stage = self.ring_stage(ratio, false, Message::ToggleFocusControls);
 
         let timer_text = if paused {
             format!("{} · pausado", format_mmss(remaining))
@@ -1095,7 +1308,7 @@ impl DaijiroDesk {
         };
 
         let top = self.window_controls(Some(format!("Pausa {}", format_mmss(remaining))), true);
-        let stage = self.eink_stage(120.0, Some(ratio), Message::PetDaijiro);
+        let stage = self.ring_stage(ratio, true, Message::PetDaijiro);
 
         let actions = row![
             button(text("Pular pausa").size(11))

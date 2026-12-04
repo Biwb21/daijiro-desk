@@ -329,3 +329,14 @@ pub fn set_always_on_top(window_title: &str, enabled: bool) {
         }
     });
 }
+
+/// Retorna true quando rodando no GNOME sob Wayland (onde o Mutter bloqueia AlwaysOnTop automático).
+pub fn is_gnome_wayland() -> bool {
+    let desktop = std::env::var("XDG_CURRENT_DESKTOP")
+        .unwrap_or_default()
+        .to_lowercase();
+    let session = std::env::var("XDG_SESSION_TYPE")
+        .unwrap_or_default()
+        .to_lowercase();
+    desktop.contains("gnome") && session == "wayland"
+}
