@@ -1,18 +1,17 @@
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::thread;
 use std::time::Duration;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
 pub enum WindowKind {
-    Neutral = 0,
+    General = 0,
     Writing = 1,
     Reading = 2,
-    Study = 3,
-    Ignored = 4,
+    Ignored = 3,
 }
 
 impl WindowKind {
@@ -20,63 +19,14 @@ impl WindowKind {
         match v {
             1 => WindowKind::Writing,
             2 => WindowKind::Reading,
-            3 => WindowKind::Study,
-            4 => WindowKind::Ignored,
-            _ => WindowKind::Neutral,
-        }
-    }
-
-    pub fn focus_category(self) -> Option<FocusCategory> {
-        match self {
-            WindowKind::Writing => Some(FocusCategory::Writing),
-            WindowKind::Reading => Some(FocusCategory::Reading),
-            WindowKind::Study => Some(FocusCategory::Study),
-            _ => None,
+            3 => WindowKind::Ignored,
+            _ => WindowKind::General,
         }
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum FocusCategory {
-    Writing,
-    Reading,
-    Study,
-    Other,
-}
-
-impl FocusCategory {
-    pub fn name(self) -> &'static str {
-        match self {
-            FocusCategory::Writing => "Escrita",
-            FocusCategory::Reading => "Leitura",
-            FocusCategory::Study => "Estudo / Física",
-            FocusCategory::Other => "Outros",
-        }
-    }
-
-    pub fn key(self) -> &'static str {
-        match self {
-            FocusCategory::Writing => "writing",
-            FocusCategory::Reading => "reading",
-            FocusCategory::Study => "study",
-            FocusCategory::Other => "other",
-        }
-    }
-
-    pub fn from_key(s: &str) -> Option<Self> {
-        match s.trim().to_lowercase().as_str() {
-            "writing" | "escrita" => Some(FocusCategory::Writing),
-            "reading" | "leitura" => Some(FocusCategory::Reading),
-            "study" | "estudo" | "physics" => Some(FocusCategory::Study),
-            "other" | "outros" => Some(FocusCategory::Other),
-            _ => None,
-        }
-    }
-}
-
-/// Trait desacoplada para backends de detecção de janela ativa em Linux (Wayland/X11).
+/// Trait desacoplada para detecção de janela ativa em compositores Linux (Wayland/X11).
 pub trait WindowWatcher: Send + Sync {
-    fn backend_label(&self) -> &'static str;
     fn active_window(&self) -> Option<(String, String)>;
 }
 
@@ -91,18 +41,6 @@ pub enum Backend {
 }
 
 impl WindowWatcher for Backend {
-    fn backend_label(&self) -> &'static str {
-        match self {
-            Backend::KdeKdotool(_) => "KDE Plasma (kdotool)",
-            Backend::Hyprland(_) => "Hyprland (hyprctl)",
-            Backend::Sway(_) => "Sway (swaymsg)",
-            Backend::Cosmic(Some(_)) => "COSMIC (IPC/X11)",
-            Backend::Cosmic(None) => "COSMIC (Modo Manual)",
-            Backend::X11Xdotool(_) => "X11 (xdotool)",
-            Backend::Manual => "Manual / Pomodoro",
-        }
-    }
-
     fn active_window(&self) -> Option<(String, String)> {
         match self {
             Backend::KdeKdotool(bin) => {
@@ -143,7 +81,7 @@ impl WindowWatcher for Backend {
                 let class = run_cmd(bin, &["getwindowclassname", &id]);
                 Some((title, class))
             }
-            Backend::Cosmic(None) => None,
+            Backend::Cosmic(None) | Backend::Manual => None,
             Backend::X11Xdotool(bin) => {
                 let id = run_cmd(bin, &["getactivewindow"]);
                 if id.is_empty() {
@@ -153,7 +91,6 @@ impl WindowWatcher for Backend {
                 let class = run_cmd(bin, &["getwindowclassname", &id]);
                 Some((title, class))
             }
-            Backend::Manual => None,
         }
     }
 }
@@ -168,13 +105,11 @@ fn find_in_path(name: &str) -> Option<PathBuf> {
         }
     }
     if let Some(home) = std::env::var_os("HOME") {
-        let cargo_bin = PathBuf::from(&home).join(".cargo/bin").join(name);
-        if cargo_bin.is_file() {
-            return Some(cargo_bin);
-        }
-        let local_bin = PathBuf::from(&home).join(".local/bin").join(name);
-        if local_bin.is_file() {
-            return Some(local_bin);
+        for sub in [".cargo/bin", ".local/bin"] {
+            let candidate = PathBuf::from(&home).join(sub).join(name);
+            if candidate.is_file() {
+                return Some(candidate);
+            }
         }
     }
     None
@@ -220,19 +155,22 @@ pub fn detect_backend() -> Backend {
     Backend::Manual
 }
 
-pub fn backend_name() -> &'static str {
-    detect_backend().backend_label()
-}
-
-pub fn spawn_detector_thread(shared_kind: Arc<AtomicU8>) {
+pub fn spawn_detector_thread(shared_kind: Arc<AtomicU8>, running: Arc<AtomicBool>) {
     let backend = detect_backend();
-    thread::spawn(move || loop {
-        let kind = match backend.active_window() {
-            Some((title, class)) => classify(&title, &class),
-            None => WindowKind::Neutral,
-        };
-        shared_kind.store(kind as u8, Ordering::Relaxed);
-        thread::sleep(Duration::from_millis(1200));
+    thread::spawn(move || {
+        while running.load(Ordering::Relaxed) {
+            let kind = match backend.active_window() {
+                Some((title, class)) => classify(&title, &class),
+                None => WindowKind::General,
+            };
+            shared_kind.store(kind as u8, Ordering::Relaxed);
+            for _ in 0..6 {
+                if !running.load(Ordering::Relaxed) {
+                    return;
+                }
+                thread::sleep(Duration::from_millis(200));
+            }
+        }
     });
 }
 
@@ -241,10 +179,9 @@ fn classify(title: &str, class: &str) -> WindowKind {
     let c = class.to_lowercase();
 
     if t.is_empty() && c.is_empty() {
-        return WindowKind::Neutral;
+        return WindowKind::General;
     }
 
-    // Ignorar o próprio Daijiro Desk e elementos do painel do sistema
     let ignored = [
         "daijiro",
         "plasmashell",
@@ -252,12 +189,12 @@ fn classify(title: &str, class: &str) -> WindowKind {
         "latte-dock",
         "waybar",
         "cosmic-panel",
+        "gnome-shell",
     ];
     if ignored.iter().any(|k| t.contains(k) || c.contains(k)) {
         return WindowKind::Ignored;
     }
 
-    // 1) Escrita (Apostrophe, Markdown, LibreOffice, Overleaf, etc.)
     let writing = [
         "apostrophe",
         "somas.apostrophe",
@@ -278,7 +215,6 @@ fn classify(title: &str, class: &str) -> WindowKind {
         return WindowKind::Writing;
     }
 
-    // 2) Leitura (Blue Pages, Evince, Papers, Okular, Zathura, PDF/EPUB)
     let reading = [
         "blue pages",
         "blue-pages",
@@ -292,6 +228,13 @@ fn classify(title: &str, class: &str) -> WindowKind {
         "calibre",
         "document viewer",
         "visualizador de documentos",
+        "obsidian",
+        "anki",
+        "zotero",
+        "moodle",
+        "sigaa",
+        "arxiv",
+        "wikipedia",
         ".pdf",
         ".epub",
     ];
@@ -299,41 +242,7 @@ fn classify(title: &str, class: &str) -> WindowKind {
         return WindowKind::Reading;
     }
 
-    // 3) Estudo / Física (Obsidian, Anki, Zotero, Moodle, SIGAA, arXiv, código/pesquisa)
-    let study = [
-        "obsidian",
-        "anki",
-        "zotero",
-        "moodle",
-        "sigaa",
-        "classroom",
-        "arxiv",
-        "wikipedia",
-        "wolfram",
-        "desmos",
-        "geogebra",
-        "jupyter",
-        "physic",
-        "física",
-        "fisica",
-        "cálculo",
-        "calculo",
-        "mecânica",
-        "mecanica",
-        "termodin",
-        "eletromag",
-        "quântica",
-        "quantica",
-        "code",
-        "zed",
-        "neovim",
-        "helix",
-    ];
-    if study.iter().any(|k| t.contains(k) || c.contains(k)) {
-        return WindowKind::Study;
-    }
-
-    WindowKind::Neutral
+    WindowKind::General
 }
 
 fn run_cmd(bin: &PathBuf, args: &[&str]) -> String {
@@ -371,28 +280,27 @@ fn extract_json_field(json: &str, key: &str) -> Option<String> {
     None
 }
 
-/// Aplica "Manter Acima" (ABOVE) e "Ignorar Barra de Tarefas" (SKIP_TASKBAR)
-/// no KDE Plasma (via kdotool) e pin no Hyprland (via hyprctl).
-pub fn pin_popup_on_top(window_title: &str) {
+/// Reforça "Sempre Acima" (AlwaysOnTop) no compositor/gerenciador de janelas:
+/// KDE Plasma (kdotool), Hyprland (hyprctl) e Ubuntu/GNOME/X11 (wmctrl).
+pub fn set_always_on_top(window_title: &str, enabled: bool) {
     let title = window_title.to_string();
     let backend = detect_backend();
+    let wmctrl = find_in_path("wmctrl");
     thread::spawn(move || {
-        for delay_ms in [250u64, 700] {
+        for delay_ms in [180u64, 550] {
             thread::sleep(Duration::from_millis(delay_ms));
             match &backend {
                 Backend::KdeKdotool(bin) => {
+                    let flag = if enabled { "--add" } else { "--remove" };
                     let ids = run_cmd(bin, &["search", "--name", &title]);
-                    let mut pinned = false;
+                    let mut applied = false;
                     for id in ids.lines().map(str::trim).filter(|s| !s.is_empty()) {
                         let _ = Command::new(bin)
-                            .args(["windowstate", "--add", "ABOVE", id])
+                            .args(["windowstate", flag, "ABOVE", id])
                             .status();
-                        let _ = Command::new(bin)
-                            .args(["windowstate", "--add", "SKIP_TASKBAR", id])
-                            .status();
-                        pinned = true;
+                        applied = true;
                     }
-                    if pinned {
+                    if applied {
                         return;
                     }
                 }
@@ -403,7 +311,20 @@ pub fn pin_popup_on_top(window_title: &str) {
                         .status();
                     return;
                 }
-                _ => return,
+                _ => {
+                    if let Some(wm) = &wmctrl {
+                        let action = if enabled { "add,above" } else { "remove,above" };
+                        if let Ok(st) = Command::new(wm)
+                            .args(["-r", &title, "-b", action])
+                            .status()
+                            && st.success()
+                        {
+                            return;
+                        }
+                    } else {
+                        return;
+                    }
+                }
             }
         }
     });

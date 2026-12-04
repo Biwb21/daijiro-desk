@@ -8,27 +8,17 @@ const SFX_DIR: &str = "/tmp/daijiro-desk-sfx";
 
 #[derive(Debug, Clone, Copy)]
 pub enum Sfx {
+    Start,
+    Complete,
     Pet,
-    Habit,
-    Wake,
-    Celebrate,
-    Eat,
-    PopIn,
-    PopOut,
-    Night,
 }
 
 impl Sfx {
     fn filename(self) -> &'static str {
         match self {
+            Sfx::Start => "start.wav",
+            Sfx::Complete => "complete.wav",
             Sfx::Pet => "pet.wav",
-            Sfx::Habit => "habit.wav",
-            Sfx::Wake => "wake.wav",
-            Sfx::Celebrate => "celebrate.wav",
-            Sfx::Eat => "eat.wav",
-            Sfx::PopIn => "pop_in.wav",
-            Sfx::PopOut => "pop_out.wav",
-            Sfx::Night => "night.wav",
         }
     }
 
@@ -39,15 +29,13 @@ impl Sfx {
 
 pub fn init_sfx() {
     let _ = fs::create_dir_all(SFX_DIR);
-
-    write_notes(Sfx::Pet, &[(660.0, 55), (880.0, 75)], 0.16);
-    write_notes(Sfx::Habit, &[(587.0, 55), (784.0, 65), (988.0, 90)], 0.17);
-    write_notes(Sfx::Wake, &[(440.0, 50), (554.0, 55), (659.0, 80)], 0.16);
-    write_notes(Sfx::Celebrate, &[(523.0, 65), (659.0, 65), (784.0, 65), (1046.0, 140)], 0.18);
-    write_notes(Sfx::Eat, &[(420.0, 45), (560.0, 45), (480.0, 45), (680.0, 75)], 0.16);
-    write_notes(Sfx::PopIn, &[(392.0, 40), (587.0, 65)], 0.14);
-    write_notes(Sfx::PopOut, &[(523.0, 40), (349.0, 65)], 0.13);
-    write_notes(Sfx::Night, &[(523.0, 80), (440.0, 90), (349.0, 140)], 0.14);
+    write_notes(Sfx::Start, &[(440.0, 50), (554.0, 55), (659.0, 80)], 0.15);
+    write_notes(
+        Sfx::Complete,
+        &[(523.0, 65), (659.0, 65), (784.0, 65), (1046.0, 140)],
+        0.17,
+    );
+    write_notes(Sfx::Pet, &[(660.0, 50), (880.0, 70)], 0.14);
 }
 
 pub fn play(sfx: Sfx, muted: bool) {
@@ -82,12 +70,10 @@ fn write_notes(sfx: Sfx, notes: &[(f32, u32)], volume: f32) {
             } else {
                 -1.0
             };
-            let s = (wave * env * volume * i16::MAX as f32) as i16;
-            pcm.push(s);
+            pcm.push((wave * env * volume * i16::MAX as f32) as i16);
         }
     }
-    let wav = encode_wav(&pcm);
-    let _ = fs::write(sfx.path(), wav);
+    let _ = fs::write(sfx.path(), encode_wav(&pcm));
 }
 
 fn encode_wav(samples: &[i16]) -> Vec<u8> {
